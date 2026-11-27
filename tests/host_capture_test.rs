@@ -17,4 +17,8 @@ fn test_real_soroban_host_multi_contract_auth_capture_and_depth_policy() {
     // Direct verify_live_router_capture helper matches
     assert!(HostAuthCapture::verify_live_router_capture(2).is_ok());
     assert!(HostAuthCapture::verify_live_router_capture(0).is_err());
+
+    let md = HostAuthCapture::format_capture_markdown();
+    assert!(md.contains("route_deposit"));
+    assert!(md.contains("Sub-Invocations:** 1"));
 }
