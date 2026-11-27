@@ -94,4 +94,15 @@ impl HostAuthCapture {
         let root = trees.first().expect("expected captured root auth tree");
         crate::AuthScope::strict().with_max_depth(max_depth).analyze(root)
     }
+
+    /// Format a live router->vault host authorization capture summary as Markdown.
+    pub fn format_capture_markdown() -> String {
+        let trees = Self::capture_router_vault_auth_tree();
+        let root = trees.first().expect("expected captured root auth tree");
+        format!(
+            "# Soroban Live Host Auth Capture\n\n- **Root Function:** `{}`\n- **Sub-Invocations:** {}\n",
+            root.function.function_name,
+            root.sub_invocations.len()
+        )
+    }
 }
