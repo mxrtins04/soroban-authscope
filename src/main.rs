@@ -1,50 +1,94 @@
 use soroban_authscope::{
-    AuthScope, DiagnosticReport, HostAuthCapture, InvocationNode, MarkdownReporter, SarifReporter,
-    TraceParser, TreeVisualizer, XdrAuthDecoder,
+    AuthMismatch, AuthScope, DiagnosticReport, HostAuthCapture, InvocationFilter, InvocationNode,
+    MarkdownReporter, SarifReporter, TraceParser, TreeVisualizer, XdrAuthDecoder,
 };
 use std::env;
 use std::fs;
 use std::path::Path;
 use std::process;
 
+struct CliOpts<'a> {
+    format: &'a str,
+    max_depth: Option<usize>,
+    quiet: bool,
+    deny_functions: Vec<&'a str>,
+    out_path: Option<&'a str>,
+}
+
 fn print_usage() {
     println!("soroban-authscope: Real XDR & Soroban host authorization tree analyzer");
     println!();
     println!("Usage:");
-    println!("  soroban-authscope <trace.json> [--format <text|markdown|json|sarif>] [--max-depth <N>] [-q]");
-    println!("  soroban-authscope xdr <base64-or-file> [--format <text|markdown|json|sarif>] [--max-depth <N>]");
-    println!("  soroban-authscope host-capture [--format <text|markdown|json|sarif>] [--max-depth <N>]");
-    println!("  soroban-authscope --help");
+    println!("  soroban-authscope <trace.json> [options]");
+    println!("  soroban-authscope xdr <base64-or-file> [options]");
+    println!("  soroban-authscope host-capture [options]");
+    println!();
+    println!("Options:");
+    println!("  --format <text|markdown|json|sarif>  Output report format");
+    println!("  --max-depth <N>                      Maximum allowed nested sub-invocation depth");
+    println!("  --deny-function <fn_name>            Fail if any node in the auth tree invokes <fn_name> (repeatable)");
+    println!("  --out <path>                         Write rendered report to file");
+    println!("  -q, --quiet                          Suppress tree output on PASS");
+}
+
+fn apply_policy_filters(
+    root: &InvocationNode,
+    res: Result<DiagnosticReport, DiagnosticReport>,
+    deny_functions: &[&str],
+) -> Result<DiagnosticReport, DiagnosticReport> {
+    if deny_functions.is_empty() {
+        return res;
+    }
+    let mut report = match res {
+        Ok(r) => r,
+        Err(r) => r,
+    };
+    for &denied in deny_functions {
+        let filter = InvocationFilter::new().with_function(denied);
+        let hits = filter.find_matches(root);
+        for hit in hits {
+            report.violations.push(AuthMismatch::InvalidFunctionIdentifier {
+                contract: hit.function.contract.0.clone(),
+                function: format!("denied by policy: {}", hit.function.function_name),
+            });
+        }
+    }
+    if report.violations.is_empty() {
+        Ok(report)
+    } else {
+        Err(report)
+    }
 }
 
 fn emit_result(
     root: &InvocationNode,
     res: &Result<DiagnosticReport, DiagnosticReport>,
-    format: &str,
-    quiet: bool,
+    opts: &CliOpts<'_>,
 ) {
     let report = match res {
         Ok(r) => r,
         Err(r) => r,
     };
-    match format {
-        "markdown" => println!("{}", MarkdownReporter::format(report)),
-        "json" => println!("{}", serde_json::to_string_pretty(report).unwrap()),
+    let rendered = match opts.format {
+        "markdown" => MarkdownReporter::format(report),
+        "json" => serde_json::to_string_pretty(report).unwrap(),
         "sarif" => {
             let sarif = SarifReporter::generate(report);
-            println!("{}", serde_json::to_string_pretty(&sarif).unwrap());
+            serde_json::to_string_pretty(&sarif).unwrap()
         }
         _ => {
-            if !quiet {
-                println!("{}", TreeVisualizer::format_ascii(root));
+            let mut buf = String::new();
+            if !opts.quiet {
+                buf.push_str(&TreeVisualizer::format_ascii(root));
+                buf.push('\n');
             }
             match res {
                 Ok(r) => {
-                    if !quiet {
-                        println!(
+                    if !opts.quiet {
+                        buf.push_str(&format!(
                             "Status: PASS (All {} invocation nodes strictly authorized)",
                             r.total_nodes_scanned
-                        );
+                        ));
                     }
                 }
                 Err(r) => {
@@ -57,14 +101,27 @@ fn emit_result(
                     }
                 }
             }
+            buf
         }
+    };
+
+    if let Some(p) = opts.out_path {
+        if let Err(e) = fs::write(p, format!("{rendered}\n")) {
+            eprintln!("Error writing report to '{}': {}", p, e);
+            process::exit(1);
+        }
+    }
+    if !rendered.is_empty() {
+        println!("{rendered}");
     }
 }
 
-fn parse_opts(args: &[String]) -> (&str, Option<usize>, bool) {
+fn parse_opts(args: &[String]) -> CliOpts<'_> {
     let mut format = "text";
     let mut max_depth = None;
     let mut quiet = false;
+    let mut deny_functions = Vec::new();
+    let mut out_path = None;
     let mut i = 0;
     while i < args.len() {
         if args[i] == "--format" && i + 1 < args.len() {
@@ -74,10 +131,19 @@ fn parse_opts(args: &[String]) -> (&str, Option<usize>, bool) {
             match args[i + 1].parse::<usize>() {
                 Ok(n) => max_depth = Some(n),
                 Err(_) => {
-                    eprintln!("Error: --max-depth expects an integer, got '{}'", args[i + 1]);
+                    eprintln!(
+                        "Error: --max-depth expects an integer, got '{}'",
+                        args[i + 1]
+                    );
                     process::exit(1);
                 }
             }
+            i += 2;
+        } else if args[i] == "--deny-function" && i + 1 < args.len() {
+            deny_functions.push(args[i + 1].as_str());
+            i += 2;
+        } else if args[i] == "--out" && i + 1 < args.len() {
+            out_path = Some(args[i + 1].as_str());
             i += 2;
         } else if args[i] == "--quiet" || args[i] == "-q" {
             quiet = true;
@@ -86,7 +152,13 @@ fn parse_opts(args: &[String]) -> (&str, Option<usize>, bool) {
             i += 1;
         }
     }
-    (format, max_depth, quiet)
+    CliOpts {
+        format,
+        max_depth,
+        quiet,
+        deny_functions,
+        out_path,
+    }
 }
 
 fn main() {
@@ -103,7 +175,7 @@ fn main() {
                 process::exit(1);
             }
             let input = &args[2];
-            let (format, max_depth, quiet) = parse_opts(&args[3..]);
+            let opts = parse_opts(&args[3..]);
             let b64 = if Path::new(input).is_file() {
                 match fs::read_to_string(input) {
                     Ok(c) => c,
@@ -123,17 +195,17 @@ fn main() {
                 }
             };
             let mut scope = AuthScope::strict();
-            if let Some(d) = max_depth {
+            if let Some(d) = opts.max_depth {
                 scope = scope.with_max_depth(d);
             }
-            let res = scope.analyze(&root);
-            emit_result(&root, &res, format, quiet);
+            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions);
+            emit_result(&root, &res, &opts);
             if res.is_err() {
                 process::exit(2);
             }
         }
         "host-capture" => {
-            let (format, max_depth, quiet) = parse_opts(&args[2..]);
+            let opts = parse_opts(&args[2..]);
             let trees = HostAuthCapture::capture_router_vault_auth_tree();
             let root = match trees.into_iter().next() {
                 Some(node) => node,
@@ -143,17 +215,17 @@ fn main() {
                 }
             };
             let mut scope = AuthScope::strict();
-            if let Some(d) = max_depth {
+            if let Some(d) = opts.max_depth {
                 scope = scope.with_max_depth(d);
             }
-            let res = scope.analyze(&root);
-            emit_result(&root, &res, format, quiet);
+            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions);
+            emit_result(&root, &res, &opts);
             if res.is_err() {
                 process::exit(2);
             }
         }
         file_path => {
-            let (format, max_depth, quiet) = parse_opts(&args[2..]);
+            let opts = parse_opts(&args[2..]);
             let content = match fs::read_to_string(file_path) {
                 Ok(c) => c,
                 Err(e) => {
@@ -169,11 +241,11 @@ fn main() {
                 }
             };
             let mut scope = AuthScope::strict_non_wildcard();
-            if let Some(d) = max_depth {
+            if let Some(d) = opts.max_depth {
                 scope = scope.with_max_depth(d);
             }
-            let res = scope.analyze(&root);
-            emit_result(&root, &res, format, quiet);
+            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions);
+            emit_result(&root, &res, &opts);
             if res.is_err() {
                 process::exit(2);
             }

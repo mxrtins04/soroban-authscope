@@ -78,3 +78,39 @@ fn cli_host_capture_runs_real_router_vault_and_enforces_max_depth() {
         .unwrap();
     assert_eq!(fail_out.status.code(), Some(2));
 }
+
+#[test]
+fn cli_deny_function_policy_catches_nested_calls_and_writes_out_file() {
+    let bin = env!("CARGO_BIN_EXE_soroban-authscope");
+    let b64 = build_sample_nested_xdr_base64();
+    let out_file = std::env::temp_dir().join("soroban_authscope_denied.json");
+    let _ = std::fs::remove_file(&out_file);
+
+    // Nested `transfer` inside XDR tree must be caught by --deny-function transfer
+    let xdr_deny = Command::new(bin)
+        .args([
+            "xdr",
+            &b64,
+            "--deny-function",
+            "transfer",
+            "--format",
+            "json",
+            "--out",
+            out_file.to_str().unwrap(),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(xdr_deny.status.code(), Some(2));
+    let saved = std::fs::read_to_string(&out_file).unwrap();
+    let _ = std::fs::remove_file(&out_file);
+    assert!(saved.contains("denied by policy: transfer"));
+
+    // Nested `deposit` inside live host-capture must be caught by --deny-function deposit
+    let host_deny = Command::new(bin)
+        .args(["host-capture", "--deny-function", "deposit", "--format", "json"])
+        .output()
+        .unwrap();
+    assert_eq!(host_deny.status.code(), Some(2));
+    let host_json = String::from_utf8(host_deny.stdout).unwrap();
+    assert!(host_json.contains("denied by policy: deposit"));
+}
