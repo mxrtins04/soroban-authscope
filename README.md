@@ -25,13 +25,23 @@ cargo run -- xdr <base64-or-file> --max-depth 2 --format markdown
 # Execute a live multi-contract Soroban host capture (DemoRouter -> DemoInnerVault)
 cargo run -- host-capture --max-depth 2 --format text
 
+# Enforce function denylist or allowlist policies and export SARIF v2.1.0 to file
+cargo run -- host-capture --deny-function deposit --format sarif --out authscope.sarif.json
+cargo run -- host-capture --allow-function route_deposit --allow-function deposit --format json
+
 # Analyze a JSON authorization trace and emit SARIF v2.1.0
 cargo run -- examples/fixtures/sample_trace.json --format sarif
 ```
 
 ## Verification
 
-Run the full unit, XDR decoding, live Soroban host capture, and E2E CLI test suite:
+Run the single-command reviewer verification script (unit tests, XDR decoding, live Soroban host capture, and policy checks):
+
+```bash
+./scripts/verify-all.sh
+```
+
+Or run Cargo directly:
 
 ```bash
 cargo test
