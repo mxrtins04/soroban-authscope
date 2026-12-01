@@ -12,6 +12,7 @@ struct CliOpts<'a> {
     max_depth: Option<usize>,
     quiet: bool,
     deny_functions: Vec<&'a str>,
+    allow_functions: Vec<&'a str>,
     out_path: Option<&'a str>,
 }
 
@@ -27,16 +28,34 @@ fn print_usage() {
     println!("  --format <text|markdown|json|sarif>  Output report format");
     println!("  --max-depth <N>                      Maximum allowed nested sub-invocation depth");
     println!("  --deny-function <fn_name>            Fail if any node in the auth tree invokes <fn_name> (repeatable)");
+    println!("  --allow-function <fn_name>           Restrict auth tree so ONLY listed functions are allowed (repeatable)");
     println!("  --out <path>                         Write rendered report to file");
     println!("  -q, --quiet                          Suppress tree output on PASS");
+}
+
+fn collect_disallowed_nodes<'a>(
+    node: &'a InvocationNode,
+    allow_functions: &[&str],
+    out: &mut Vec<&'a InvocationNode>,
+) {
+    if !allow_functions
+        .iter()
+        .any(|allowed| *allowed == node.function.function_name)
+    {
+        out.push(node);
+    }
+    for sub in &node.sub_invocations {
+        collect_disallowed_nodes(sub, allow_functions, out);
+    }
 }
 
 fn apply_policy_filters(
     root: &InvocationNode,
     res: Result<DiagnosticReport, DiagnosticReport>,
     deny_functions: &[&str],
+    allow_functions: &[&str],
 ) -> Result<DiagnosticReport, DiagnosticReport> {
-    if deny_functions.is_empty() {
+    if deny_functions.is_empty() && allow_functions.is_empty() {
         return res;
     }
     let mut report = match res {
@@ -50,6 +69,16 @@ fn apply_policy_filters(
             report.violations.push(AuthMismatch::InvalidFunctionIdentifier {
                 contract: hit.function.contract.0.clone(),
                 function: format!("denied by policy: {}", hit.function.function_name),
+            });
+        }
+    }
+    if !allow_functions.is_empty() {
+        let mut disallowed = Vec::new();
+        collect_disallowed_nodes(root, allow_functions, &mut disallowed);
+        for hit in disallowed {
+            report.violations.push(AuthMismatch::InvalidFunctionIdentifier {
+                contract: hit.function.contract.0.clone(),
+                function: format!("not in allowlist: {}", hit.function.function_name),
             });
         }
     }
@@ -121,6 +150,7 @@ fn parse_opts(args: &[String]) -> CliOpts<'_> {
     let mut max_depth = None;
     let mut quiet = false;
     let mut deny_functions = Vec::new();
+    let mut allow_functions = Vec::new();
     let mut out_path = None;
     let mut i = 0;
     while i < args.len() {
@@ -142,6 +172,9 @@ fn parse_opts(args: &[String]) -> CliOpts<'_> {
         } else if args[i] == "--deny-function" && i + 1 < args.len() {
             deny_functions.push(args[i + 1].as_str());
             i += 2;
+        } else if args[i] == "--allow-function" && i + 1 < args.len() {
+            allow_functions.push(args[i + 1].as_str());
+            i += 2;
         } else if args[i] == "--out" && i + 1 < args.len() {
             out_path = Some(args[i + 1].as_str());
             i += 2;
@@ -157,6 +190,7 @@ fn parse_opts(args: &[String]) -> CliOpts<'_> {
         max_depth,
         quiet,
         deny_functions,
+        allow_functions,
         out_path,
     }
 }
@@ -198,7 +232,7 @@ fn main() {
             if let Some(d) = opts.max_depth {
                 scope = scope.with_max_depth(d);
             }
-            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions);
+            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions, &opts.allow_functions);
             emit_result(&root, &res, &opts);
             if res.is_err() {
                 process::exit(2);
@@ -218,7 +252,7 @@ fn main() {
             if let Some(d) = opts.max_depth {
                 scope = scope.with_max_depth(d);
             }
-            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions);
+            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions, &opts.allow_functions);
             emit_result(&root, &res, &opts);
             if res.is_err() {
                 process::exit(2);
@@ -244,7 +278,7 @@ fn main() {
             if let Some(d) = opts.max_depth {
                 scope = scope.with_max_depth(d);
             }
-            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions);
+            let res = apply_policy_filters(&root, scope.analyze(&root), &opts.deny_functions, &opts.allow_functions);
             emit_result(&root, &res, &opts);
             if res.is_err() {
                 process::exit(2);

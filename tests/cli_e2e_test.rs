@@ -114,3 +114,43 @@ fn cli_deny_function_policy_catches_nested_calls_and_writes_out_file() {
     let host_json = String::from_utf8(host_deny.stdout).unwrap();
     assert!(host_json.contains("denied by policy: deposit"));
 }
+
+#[test]
+fn cli_allow_function_allowlist_and_xdr_file_input() {
+    let bin = env!("CARGO_BIN_EXE_soroban-authscope");
+    let b64 = build_sample_nested_xdr_base64();
+    let xdr_file = std::env::temp_dir().join("soroban_authscope_nested.xdr.b64");
+    std::fs::write(&xdr_file, format!("{b64}\n")).unwrap();
+
+    // Allow both swap and transfer -> PASS (exit 0)
+    let ok = Command::new(bin)
+        .args([
+            "xdr",
+            xdr_file.to_str().unwrap(),
+            "--allow-function",
+            "swap",
+            "--allow-function",
+            "transfer",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    assert!(ok.status.success(), "stderr={}", String::from_utf8_lossy(&ok.stderr));
+
+    // Allow only swap -> transfer is flagged not in allowlist (exit 2)
+    let fail = Command::new(bin)
+        .args([
+            "xdr",
+            xdr_file.to_str().unwrap(),
+            "--allow-function",
+            "swap",
+            "--format",
+            "json",
+        ])
+        .output()
+        .unwrap();
+    let _ = std::fs::remove_file(&xdr_file);
+    assert_eq!(fail.status.code(), Some(2));
+    assert!(String::from_utf8(fail.stdout).unwrap().contains("not in allowlist: transfer"));
+}
