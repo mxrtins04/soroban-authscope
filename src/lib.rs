@@ -1,6 +1,7 @@
 pub mod filter;
 pub mod host_capture;
 pub mod parser;
+pub mod policy;
 pub mod reporter;
 pub mod types;
 pub mod verifier;
@@ -10,7 +11,10 @@ pub mod xdr_decoder;
 pub use filter::InvocationFilter;
 pub use host_capture::HostAuthCapture;
 pub use parser::{ParseError, TraceEnvelope, TraceParser};
-pub use reporter::{JsonSummaryReporter, MarkdownReporter, SarifReport, SarifReporter, SummaryStatistics, TerminalReporter};
+pub use reporter::{
+    JsonSummaryReporter, MarkdownReporter, SarifReport, SarifReporter, SummaryStatistics,
+    TerminalReporter,
+};
 pub use types::{AuthContractId, AuthVal, InvocationFunction, InvocationNode};
 pub use verifier::{AuthMismatch, DiagnosticReport, StrictVerifier, VerificationPolicy};
 pub use visualizer::TreeVisualizer;

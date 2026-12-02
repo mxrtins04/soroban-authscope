@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "expected_signer",
+      "condition": {
+        "type": "credential",
+        "kind": "address_v2",
+        "address": "GACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAJJHP"
+      }
+    },
+    {
+      "id": "allowed_contracts",
+      "condition": {
+        "type": "allow_contracts",
+        "contracts": [
+          "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+          "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+          "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3"
+        ]
+      }
+    },
+    {
+      "id": "blocked_contracts",
+      "condition": {
+        "type": "deny_contracts",
+        "contracts": [
+          "CADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQP5KR"
+        ]
+      }
+    },
+    {
+      "id": "allowed_functions",
+      "condition": {
+        "type": "allow_functions",
+        "calls": [
+          {
+            "contract": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+            "function": "route_swap"
+          },
+          {
+            "contract": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+            "function": "swap"
+          },
+          {
+            "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+            "function": "transfer"
+          }
+        ]
+      }
+    },
+    {
+      "id": "no_token_mint",
+      "condition": {
+        "type": "deny_functions",
+        "calls": [
+          {
+            "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+            "function": "mint"
+          }
+        ]
+      }
+    },
+    {
+      "id": "depth",
+      "condition": {
+        "type": "max_depth",
+        "depth": 2
+      }
+    },
+    {
+      "id": "route",
+      "condition": {
+        "type": "require_call",
+        "path": [],
+        "call": {
+          "contract": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+          "function": "route_swap"
+        },
+        "args": [
+          {
+            "address": "GACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAJJHP"
+          },
+          {
+            "address": "GACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKG7N"
+          },
+          {
+            "i128": "50000000"
+          }
+        ],
+        "child_count": 1
+      }
+    },
+    {
+      "id": "pool",
+      "condition": {
+        "type": "require_call",
+        "path": [
+          0
+        ],
+        "call": {
+          "contract": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+          "function": "swap"
+        },
+        "args": [
+          {
+            "address": "GACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAJJHP"
+          },
+          {
+            "address": "GACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKG7N"
+          },
+          {
+            "i128": "50000000"
+          }
+        ],
+        "child_count": 1
+      }
+    },
+    {
+      "id": "transfer",
+      "condition": {
+        "type": "require_call",
+        "path": [
+          0,
+          0
+        ],
+        "call": {
+          "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+          "function": "transfer"
+        },
+        "args": [
+          {
+            "address": "GACAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAJJHP"
+          },
+          {
+            "address": "GACQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKBIFAUCQKG7N"
+          },
+          {
+            "i128": "50000000"
+          }
+        ],
+        "child_count": 0
+      }
+    }
+  ]
+}

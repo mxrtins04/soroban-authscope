@@ -15,7 +15,11 @@ pub struct JsonSummaryReporter;
 impl JsonSummaryReporter {
     pub fn summarize(report: &DiagnosticReport) -> SummaryStatistics {
         SummaryStatistics {
-            status: if report.is_clean() { "PASS".into() } else { "FAIL".into() },
+            status: if report.is_clean() {
+                "PASS".into()
+            } else {
+                "FAIL".into()
+            },
             total_nodes: report.total_nodes_scanned,
             authorized_nodes: report.authorized_nodes,
             missing_auth: report.missing_auth_nodes,
@@ -37,15 +41,26 @@ impl MarkdownReporter {
         out.push_str("# Soroban AuthScope Audit Report\n\n");
 
         if report.is_clean() {
-            out.push_str("✅ **Status: VERIFIED SECURE**\n\n");
-            out.push_str("- All invocation nodes carry explicit authorizations.\n");
-            out.push_str("- No wildcard argument scopes or circular calls detected.\n\n");
+            out.push_str("✅ **Status: TRACE CHECKS PASSED**\n\n");
+            out.push_str("- The recorded trace satisfied the selected checks.\n");
         } else {
             out.push_str("⚠️ **Status: AUTHORIZATION MISMATCH DETECTED**\n\n");
-            out.push_str(&format!("- Total Nodes Scanned: {}\n", report.total_nodes_scanned));
-            out.push_str(&format!("- Authorized Nodes: {}\n", report.authorized_nodes));
-            out.push_str(&format!("- Missing Authorizations: {}\n", report.missing_auth_nodes));
-            out.push_str(&format!("- Total Violations: {}\n\n", report.violations.len()));
+            out.push_str(&format!(
+                "- Total Nodes Scanned: {}\n",
+                report.total_nodes_scanned
+            ));
+            out.push_str(&format!(
+                "- Authorized Nodes: {}\n",
+                report.authorized_nodes
+            ));
+            out.push_str(&format!(
+                "- Missing Authorizations: {}\n",
+                report.missing_auth_nodes
+            ));
+            out.push_str(&format!(
+                "- Total Violations: {}\n\n",
+                report.violations.len()
+            ));
 
             out.push_str("### Violations Breakdown\n\n");
             for (idx, v) in report.violations.iter().enumerate() {
@@ -140,10 +155,16 @@ impl TerminalReporter {
     pub fn format_colored(report: &DiagnosticReport) -> String {
         let mut out = String::new();
         if report.is_clean() {
-            out.push_str("\x1b[32m✔ PASS: Authorization verification passed with 0 violations\x1b[0m\n");
-            out.push_str(&format!("  Scanned {} invocation nodes.\n", report.total_nodes_scanned));
+            out.push_str("\x1b[32m✔ PASS: Trace checks passed with 0 violations\x1b[0m\n");
+            out.push_str(&format!(
+                "  Scanned {} invocation nodes.\n",
+                report.total_nodes_scanned
+            ));
         } else {
-            out.push_str(&format!("\x1b[31m✖ FAIL: Detected {} authorization violation(s)\x1b[0m\n", report.violations.len()));
+            out.push_str(&format!(
+                "\x1b[31m✖ FAIL: Detected {} authorization violation(s)\x1b[0m\n",
+                report.violations.len()
+            ));
             for (i, v) in report.violations.iter().enumerate() {
                 out.push_str(&format!("  \x1b[31m[{}]\x1b[0m {}\n", i + 1, v));
             }
@@ -151,5 +172,3 @@ impl TerminalReporter {
         out
     }
 }
-
-

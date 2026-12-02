@@ -1,52 +1,29 @@
-# soroban-authscope
+# Soroban AuthScope
 
-Real Stellar XDR `SorobanAuthorizationEntry` Decoder and Live Soroban Host Authorization Tree Verifier.
+AuthScope checks one Soroban authorization entry against rules you supply. Wallet and relayer engineers can use it before signing. Contract teams can run the same check in continuous integration (CI).
 
-## Overview
+A relayer can pin the router, pool, and token calls it expects. If the transfer names a different recipient, AuthScope reports the failed rule and the path to that call. The check runs offline and returns JSON.
 
-Soroban's authorization framework delegates permission across nested cross-contract calls (`Router -> Pool -> Token`). Auditing these invocation trees prevents confused-deputy attacks, unintended wildcard scopes, and unbounded sub-invocation depth.
+## Try it
 
-`soroban-authscope` decodes real `SorobanAuthorizationEntry` base64 XDR (via `stellar-xdr 28`) and captures real multi-contract `env.auths()` trees (via `soroban-sdk 29.0.1`) directly from its runnable CLI:
-
-- **Base64 XDR Authorization Decoder (`xdr`)**: Decodes `SorobanAuthorizationEntry` XDR (inline or from file), renders the invocation tree, and verifies strict authorization and `--max-depth` policies.
-- **Live Soroban Host Capture (`host-capture`)**: Executes a real multi-contract `DemoRouter -> DemoInnerVault` invocation inside `soroban_sdk::Env`, extracts `env.auths()`, and audits the captured nested authorization tree.
-- **JSON Trace Verification**: Audits exported JSON authorization traces with `text`, `markdown`, `json`, and `sarif` (v2.1.0) report outputs.
-
-See [docs/XDR_AND_HOST_CAPTURE.md](docs/XDR_AND_HOST_CAPTURE.md) for details on the XDR and host capture workflow.
-
-## Build & Run
-
-Requires Rust 1.85+.
+From the repository root with Rust 1.95.0, run:
 
 ```bash
-# Decode and verify a base64 SorobanAuthorizationEntry XDR string or file
-cargo run -- xdr <base64-or-file> --max-depth 2 --format markdown
-
-# Execute a live multi-contract Soroban host capture (DemoRouter -> DemoInnerVault)
-cargo run -- host-capture --max-depth 2 --format text
-
-# Enforce function denylist or allowlist policies and export SARIF v2.1.0 to file
-cargo run -- host-capture --deny-function deposit --format sarif --out authscope.sarif.json
-cargo run -- host-capture --allow-function route_deposit --allow-function deposit --format json
-
-# Analyze a JSON authorization trace and emit SARIF v2.1.0
-cargo run -- examples/fixtures/sample_trace.json --format sarif
+cargo run --locked -- inspect examples/flagship/router-swap.xdr.b64
+cargo run --locked -- check examples/flagship/router-swap.xdr.b64 --policy examples/flagship/policy.json
+cargo run --locked -- check examples/flagship/wrong-recipient.xdr.b64 --policy examples/flagship/policy.json
 ```
 
-## Verification
+The first command prints the decoded entry and its Stellar wire encoding (base64 XDR). The second returns `policy_pass` (exit 0). The third returns `policy_fail` (exit 2) and identifies the `transfer` rule at depth two. Input and evaluation errors exit 1. The unsigned fixtures describe a synthetic router-to-pool-to-token path.
 
-Run the single-command reviewer verification script (unit tests, XDR decoding, live Soroban host capture, and policy checks):
+**A policy pass means the supplied entry satisfied the configured rules.** Every XDR report marks credential verification and runtime authorization `not_checked`. The caller must check the rest of the transaction and all other authorization entries before signing.
 
-```bash
-./scripts/verify-all.sh
-```
+Run the same checks as CI with `./scripts/verify-all.sh`. Installing the pinned toolchain and fetching dependencies can require network access on the first run. The suite needs no network endpoint, account credentials, or keys.
 
-Or run Cargo directly:
+- [CLI and policy format](docs/CLI_GUIDE.md)
+- [Architecture](docs/architecture.md)
+- [Evidence](docs/EVIDENCE.md)
+- [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [Contributing](CONTRIBUTING.md)
 
-```bash
-cargo test
-```
-
-## License
-
-Apache-2.0 OR MIT
+Declared license choice is Apache-2.0 or MIT.

@@ -24,10 +24,7 @@ pub enum AuthMismatch {
     },
 
     #[error("Wildcard authorization detected at contract '{contract}' function '{function}' (disallowed by policy)")]
-    WildcardDisallowed {
-        contract: String,
-        function: String,
-    },
+    WildcardDisallowed { contract: String, function: String },
 
     #[error("Argument count mismatch at contract '{contract}' function '{function}': expected {expected}, got {actual}")]
     ArgumentCountMismatch {
@@ -59,16 +56,10 @@ pub enum AuthMismatch {
     },
 
     #[error("Invalid function identifier '{function}' at contract '{contract}': function names must be 1..32 ascii alphanumeric or underscore characters")]
-    InvalidFunctionIdentifier {
-        contract: String,
-        function: String,
-    },
+    InvalidFunctionIdentifier { contract: String, function: String },
 
     #[error("Missing caller authentication for entrypoint '{contract}:{function}': expected invoker address")]
-    MissingCallerAuthentication {
-        contract: String,
-        function: String,
-    },
+    MissingCallerAuthentication { contract: String, function: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -143,20 +134,25 @@ impl StrictVerifier {
             }
         }
 
-        if depth == 0 && self.require_caller_auth {
-            if node.invoker.as_ref().map_or(true, |i| i.trim().is_empty()) {
-                report.violations.push(AuthMismatch::MissingCallerAuthentication {
+        if depth == 0
+            && self.require_caller_auth
+            && node.invoker.as_ref().is_none_or(|i| i.trim().is_empty())
+        {
+            report
+                .violations
+                .push(AuthMismatch::MissingCallerAuthentication {
                     contract: contract_str.clone(),
                     function: node.function.function_name.clone(),
                 });
-            }
         }
 
         if !node.function.is_valid_identifier() {
-            report.violations.push(AuthMismatch::InvalidFunctionIdentifier {
-                contract: contract_str.clone(),
-                function: node.function.function_name.clone(),
-            });
+            report
+                .violations
+                .push(AuthMismatch::InvalidFunctionIdentifier {
+                    contract: contract_str.clone(),
+                    function: node.function.function_name.clone(),
+                });
         }
 
         if call_stack.contains(&contract_str) {
@@ -187,7 +183,9 @@ impl StrictVerifier {
         // Check for wildcards and over-privileged scopes
         if matches!(
             self.policy,
-            VerificationPolicy::DisallowWildcards | VerificationPolicy::StrictNonWildcard | VerificationPolicy::ExactArgsOnly
+            VerificationPolicy::DisallowWildcards
+                | VerificationPolicy::StrictNonWildcard
+                | VerificationPolicy::ExactArgsOnly
         ) {
             for (idx, arg) in node.function.args.iter().enumerate() {
                 if matches!(arg, AuthVal::Wildcard) {

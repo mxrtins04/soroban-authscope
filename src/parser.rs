@@ -21,8 +21,11 @@ pub struct TraceParser;
 
 impl TraceParser {
     pub fn parse_json(json_str: &str) -> Result<InvocationNode, ParseError> {
-        // Try parsing enveloped schema first
-        if let Ok(env) = serde_json::from_str::<TraceEnvelope>(json_str) {
+        let shape: serde_json::Value =
+            serde_json::from_str(json_str).map_err(|e| ParseError::JsonError(e.to_string()))?;
+        if shape.get("schema_version").is_some() || shape.get("root").is_some() {
+            let env = serde_json::from_str::<TraceEnvelope>(json_str)
+                .map_err(|e| ParseError::JsonError(e.to_string()))?;
             if env.schema_version != "1.0" && env.schema_version != "2.0" {
                 return Err(ParseError::UnsupportedSchema {
                     version: env.schema_version,
@@ -31,7 +34,6 @@ impl TraceParser {
             return Ok(env.root);
         }
 
-        // Fall back to direct InvocationNode
         serde_json::from_str::<InvocationNode>(json_str)
             .map_err(|e| ParseError::JsonError(e.to_string()))
     }

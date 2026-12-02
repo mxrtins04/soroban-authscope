@@ -1,0 +1,362 @@
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+use stellar_xdr::{
+    ScAddress, ScVal, SorobanAuthorizationEntry, SorobanAuthorizedFunction,
+    SorobanAuthorizedInvocation, SorobanCredentials,
+};
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Call {
+    pub contract: String,
+    pub function: String,
+}
+
+#[derive(Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum CredentialKind {
+    SourceAccount,
+    Address,
+    AddressV2,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Rule {
+    id: String,
+    condition: Condition,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+enum Condition {
+    AllowContracts {
+        contracts: Vec<String>,
+    },
+    DenyContracts {
+        contracts: Vec<String>,
+    },
+    AllowFunctions {
+        calls: Vec<Call>,
+    },
+    DenyFunctions {
+        calls: Vec<Call>,
+    },
+    Credential {
+        kind: CredentialKind,
+        address: Option<String>,
+    },
+    MaxDepth {
+        depth: usize,
+    },
+    RequireCall {
+        path: Vec<usize>,
+        call: Call,
+        args: Vec<ScVal>,
+        child_count: usize,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PolicyFile {
+    schema_version: u32,
+    rules: Vec<Rule>,
+}
+
+pub struct Policy(Vec<Rule>);
+
+#[derive(Debug, Serialize)]
+pub struct Finding<'a> {
+    pub rule_id: &'a str,
+    pub path: Vec<usize>,
+    pub calls: Vec<Call>,
+    pub message: String,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("policy cannot evaluate {reason} at invocation path {path:?}")]
+pub struct Unsupported {
+    pub path: Vec<usize>,
+    pub reason: &'static str,
+}
+
+fn valid_address(address: &str, contract_only: bool) -> bool {
+    match address.parse::<ScAddress>() {
+        Ok(parsed @ ScAddress::Contract(_)) => parsed.to_string() == address,
+        Ok(parsed @ ScAddress::Account(_)) if !contract_only => parsed.to_string() == address,
+        _ => false,
+    }
+}
+
+fn valid_symbol(name: &[u8]) -> bool {
+    (1..=32).contains(&name.len()) && name.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_')
+}
+
+fn valid_call(call: &Call) -> bool {
+    valid_address(&call.contract, true) && valid_symbol(call.function.as_bytes())
+}
+
+fn unique<T: Ord>(values: impl IntoIterator<Item = T>) -> bool {
+    let mut seen = BTreeSet::new();
+    values.into_iter().all(|value| seen.insert(value))
+}
+
+impl Policy {
+    pub fn from_json(json: &str) -> Result<Self, String> {
+        if json.len() > crate::xdr_decoder::MAX_INPUT_BYTES {
+            return Err("policy exceeds the input byte limit".into());
+        }
+        let file: PolicyFile = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        if file.schema_version != 1 || !(1..=64).contains(&file.rules.len()) {
+            return Err("expected schema_version 1 and 1 to 64 rules".into());
+        }
+
+        let mut ids = BTreeSet::new();
+        let mut singleton = BTreeSet::new();
+        let mut required_paths = BTreeSet::new();
+        for rule in &file.rules {
+            if !valid_symbol(rule.id.as_bytes()) || !ids.insert(&rule.id) {
+                return Err(format!("invalid or duplicate rule ID {:?}", rule.id));
+            }
+            let condition_type = match &rule.condition {
+                Condition::AllowContracts { .. } => "allow_contracts",
+                Condition::DenyContracts { .. } => "deny_contracts",
+                Condition::AllowFunctions { .. } => "allow_functions",
+                Condition::DenyFunctions { .. } => "deny_functions",
+                Condition::Credential { .. } => "credential",
+                Condition::MaxDepth { .. } => "max_depth",
+                Condition::RequireCall { .. } => "require_call",
+            };
+            let valid = match &rule.condition {
+                Condition::AllowContracts { contracts }
+                | Condition::DenyContracts { contracts } => {
+                    !contracts.is_empty()
+                        && unique(contracts)
+                        && contracts.iter().all(|address| valid_address(address, true))
+                }
+                Condition::AllowFunctions { calls } | Condition::DenyFunctions { calls } => {
+                    !calls.is_empty() && unique(calls) && calls.iter().all(valid_call)
+                }
+                Condition::Credential { kind, address } => match (kind, address) {
+                    (CredentialKind::SourceAccount, None) => true,
+                    (CredentialKind::Address | CredentialKind::AddressV2, Some(address)) => {
+                        valid_address(address, false)
+                    }
+                    _ => false,
+                },
+                Condition::MaxDepth { depth } => *depth <= 64,
+                Condition::RequireCall { path, call, .. } => {
+                    path.len() <= 64 && required_paths.insert(path) && valid_call(call)
+                }
+            };
+            if !valid || (condition_type != "require_call" && !singleton.insert(condition_type)) {
+                return Err(format!(
+                    "invalid or duplicate {condition_type} condition in rule {:?}",
+                    rule.id
+                ));
+            }
+        }
+        Ok(Self(file.rules))
+    }
+
+    pub fn evaluate<'a>(
+        &'a self,
+        entry: &SorobanAuthorizationEntry,
+    ) -> Result<Vec<Finding<'a>>, Unsupported> {
+        let (kind, address) = match &entry.credentials {
+            SorobanCredentials::SourceAccount => (CredentialKind::SourceAccount, None),
+            SorobanCredentials::Address(data) => (CredentialKind::Address, Some(&data.address)),
+            SorobanCredentials::AddressV2(data) => (CredentialKind::AddressV2, Some(&data.address)),
+            SorobanCredentials::AddressWithDelegates(_) => {
+                return Err(Unsupported {
+                    path: vec![],
+                    reason: "delegated credentials",
+                });
+            }
+        };
+        if address.is_some_and(|a| !matches!(a, ScAddress::Account(_) | ScAddress::Contract(_))) {
+            return Err(Unsupported {
+                path: vec![],
+                reason: "credential address other than account or contract",
+            });
+        }
+        let address = address.map(ToString::to_string);
+
+        let mut findings = Vec::new();
+        let mut traversal = Traversal {
+            policy: self,
+            findings: &mut findings,
+            path: Vec::new(),
+            calls: Vec::new(),
+            matched: BTreeSet::new(),
+        };
+        traversal.visit(&entry.root_invocation)?;
+        for rule in &self.0 {
+            match &rule.condition {
+                Condition::Credential {
+                    kind: expected,
+                    address: expected_address,
+                } if expected != &kind || expected_address != &address => {
+                    traversal.findings.push(Finding {
+                        rule_id: &rule.id,
+                        path: vec![],
+                        calls: vec![call_at(&entry.root_invocation, &[])?],
+                        message: format!("expected {expected:?} credentials with address {expected_address:?}, got {kind:?} {address:?}"),
+                    });
+                }
+                Condition::RequireCall { path, call, .. }
+                    if !traversal.matched.contains(&rule.id) =>
+                {
+                    traversal.findings.push(Finding {
+                        rule_id: &rule.id,
+                        path: path.clone(),
+                        calls: vec![],
+                        message: format!(
+                            "missing required call {}::{}",
+                            call.contract, call.function
+                        ),
+                    });
+                }
+                _ => {}
+            }
+        }
+        Ok(findings)
+    }
+}
+
+fn call_at(invocation: &SorobanAuthorizedInvocation, path: &[usize]) -> Result<Call, Unsupported> {
+    let unsupported = |reason| Unsupported {
+        path: path.to_vec(),
+        reason,
+    };
+    let args = match &invocation.function {
+        SorobanAuthorizedFunction::ContractFn(args) => args,
+        SorobanAuthorizedFunction::CreateContractHostFn(_) => {
+            return Err(unsupported("CreateContractHostFn"))
+        }
+        SorobanAuthorizedFunction::CreateContractV2HostFn(_) => {
+            return Err(unsupported("CreateContractV2HostFn"))
+        }
+    };
+    if !matches!(args.contract_address, ScAddress::Contract(_)) {
+        return Err(unsupported("invocation target other than a contract"));
+    }
+    let symbol = args.function_name.0.as_slice();
+    let function = std::str::from_utf8(symbol)
+        .ok()
+        .filter(|_| valid_symbol(symbol))
+        .ok_or_else(|| unsupported("function symbol outside the policy identifier subset"))?;
+    Ok(Call {
+        contract: args.contract_address.to_string(),
+        function: function.into(),
+    })
+}
+
+struct Traversal<'a, 'b> {
+    policy: &'a Policy,
+    findings: &'b mut Vec<Finding<'a>>,
+    path: Vec<usize>,
+    calls: Vec<Call>,
+    matched: BTreeSet<&'a String>,
+}
+
+impl<'a> Traversal<'a, '_> {
+    fn visit(&mut self, node: &SorobanAuthorizedInvocation) -> Result<(), Unsupported> {
+        let call = call_at(node, &self.path)?;
+        let SorobanAuthorizedFunction::ContractFn(data) = &node.function else {
+            return Err(Unsupported {
+                path: self.path.clone(),
+                reason: "non-contract invocation",
+            });
+        };
+        self.calls.push(call.clone());
+        for rule in &self.policy.0 {
+            let message = match &rule.condition {
+                Condition::AllowContracts { contracts } if !contracts.contains(&call.contract) => {
+                    Some("contract absent from allowlist".into())
+                }
+                Condition::DenyContracts { contracts } if contracts.contains(&call.contract) => {
+                    Some("contract present in denylist".into())
+                }
+                Condition::AllowFunctions { calls } if !calls.contains(&call) => {
+                    Some("contract and function pair absent from allowlist".into())
+                }
+                Condition::DenyFunctions { calls } if calls.contains(&call) => {
+                    Some("contract and function pair present in denylist".into())
+                }
+                Condition::MaxDepth { depth } if self.path.len() > *depth => Some(format!(
+                    "invocation depth {} exceeds {depth}",
+                    self.path.len()
+                )),
+                Condition::RequireCall {
+                    path,
+                    call: expected,
+                    args,
+                    child_count,
+                } if path == &self.path => {
+                    self.matched.insert(&rule.id);
+                    if expected != &call {
+                        Some(format!(
+                            "expected {}::{}",
+                            expected.contract, expected.function
+                        ))
+                    } else {
+                        if node.sub_invocations.len() != *child_count {
+                            self.finding(
+                                &rule.id,
+                                format!(
+                                    "expected {child_count} child invocations, got {}",
+                                    node.sub_invocations.len()
+                                ),
+                            );
+                        }
+                        if data.args.len() != args.len() {
+                            self.finding(
+                                &rule.id,
+                                format!(
+                                    "expected {} arguments, got {}",
+                                    args.len(),
+                                    data.args.len()
+                                ),
+                            );
+                        }
+                        for (index, (value, expected)) in data.args.iter().zip(args).enumerate() {
+                            if value != expected {
+                                self.finding(
+                                    &rule.id,
+                                    format!(
+                                        "argument {index} differs from the required typed value"
+                                    ),
+                                );
+                            }
+                        }
+                        None
+                    }
+                }
+                _ => None,
+            };
+            if let Some(message) = message {
+                self.finding(&rule.id, message);
+            }
+        }
+
+        for (index, child) in node.sub_invocations.iter().enumerate() {
+            self.path.push(index);
+            self.visit(child)?;
+            self.path.pop();
+        }
+        self.calls.pop();
+        Ok(())
+    }
+
+    fn finding(&mut self, rule_id: &'a str, message: String) {
+        self.findings.push(Finding {
+            rule_id,
+            path: self.path.clone(),
+            calls: self.calls.clone(),
+            message,
+        });
+    }
+}

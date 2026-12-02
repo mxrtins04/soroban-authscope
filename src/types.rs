@@ -50,7 +50,9 @@ impl InvocationFunction {
         if self.function_name.is_empty() || self.function_name.len() > 32 {
             return false;
         }
-        self.function_name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        self.function_name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
     }
 }
 
@@ -64,7 +66,11 @@ pub struct InvocationNode {
 }
 
 impl InvocationNode {
-    pub fn new(contract: impl Into<String>, function_name: impl Into<String>, args: Vec<AuthVal>) -> Self {
+    pub fn new(
+        contract: impl Into<String>,
+        function_name: impl Into<String>,
+        args: Vec<AuthVal>,
+    ) -> Self {
         Self {
             function: InvocationFunction {
                 contract: AuthContractId::new(contract),
@@ -93,14 +99,23 @@ impl InvocationNode {
     }
 
     pub fn total_nodes(&self) -> usize {
-        1 + self.sub_invocations.iter().map(InvocationNode::total_nodes).sum::<usize>()
+        1 + self
+            .sub_invocations
+            .iter()
+            .map(InvocationNode::total_nodes)
+            .sum::<usize>()
     }
 
     pub fn max_depth(&self) -> usize {
         if self.sub_invocations.is_empty() {
             1
         } else {
-            1 + self.sub_invocations.iter().map(InvocationNode::max_depth).max().unwrap_or(0)
+            1 + self
+                .sub_invocations
+                .iter()
+                .map(InvocationNode::max_depth)
+                .max()
+                .unwrap_or(0)
         }
     }
 }

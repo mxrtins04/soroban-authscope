@@ -1,6 +1,4 @@
-use soroban_authscope::{
-    AuthScope, AuthVal, InvocationNode, TreeVisualizer,
-};
+use soroban_authscope::{AuthScope, AuthVal, InvocationNode, TreeVisualizer};
 
 #[test]
 fn test_compliant_atomic_swap_authorization() {
@@ -40,7 +38,9 @@ fn test_compliant_atomic_swap_authorization() {
     );
 
     let scope = AuthScope::strict();
-    let report = scope.analyze(&swap_root).expect("Compliant swap should pass strict verification");
+    let report = scope
+        .analyze(&swap_root)
+        .expect("Compliant swap should pass strict verification");
 
     assert_eq!(report.total_nodes_scanned, 3);
     assert_eq!(report.authorized_nodes, 3);
@@ -64,7 +64,10 @@ fn test_missing_sub_contract_authorization() {
         InvocationNode::new(
             "CD_TOKEN_A",
             "transfer",
-            vec![AuthVal::Address("G_ALICE".into()), AuthVal::U128(50_000_000)],
+            vec![
+                AuthVal::Address("G_ALICE".into()),
+                AuthVal::U128(50_000_000),
+            ],
         )
         .set_authorized(true),
     )
@@ -104,16 +107,17 @@ fn test_wildcard_permission_rejection() {
         .analyze(&wildcard_call)
         .expect_err("Wildcard arguments must be rejected under StrictNonWildcard policy");
 
-    assert!(err_report.violations.iter().any(|v| v.to_string().to_lowercase().contains("wildcard")));
+    assert!(err_report
+        .violations
+        .iter()
+        .any(|v| v.to_string().to_lowercase().contains("wildcard")));
 }
 
 #[test]
 fn test_ascii_dag_tree_formatting() {
     let tree = InvocationNode::new("CA_CONTRACT", "call", vec![AuthVal::U128(42)])
         .set_authorized(true)
-        .with_sub_invocation(
-            InvocationNode::new("CB_SUB", "nested", vec![]).set_authorized(false),
-        );
+        .with_sub_invocation(InvocationNode::new("CB_SUB", "nested", vec![]).set_authorized(false));
 
     let ascii = TreeVisualizer::format_ascii(&tree);
     assert!(ascii.contains("┌─ AuthorizedInvocation DAG"));
@@ -146,8 +150,13 @@ fn test_circular_invocation_detection() {
         );
 
     let scope = AuthScope::strict();
-    let err = scope.analyze(&loop_tree).expect_err("Circular invocation must be flagged");
-    assert!(err.violations.iter().any(|v| matches!(v, AuthMismatch::CircularInvocation { .. })));
+    let err = scope
+        .analyze(&loop_tree)
+        .expect_err("Circular invocation must be flagged");
+    assert!(err
+        .violations
+        .iter()
+        .any(|v| matches!(v, AuthMismatch::CircularInvocation { .. })));
 }
 
 #[test]
@@ -174,12 +183,12 @@ fn test_trace_parser_and_markdown_reporter() {
     let scope = AuthScope::strict();
     let report = scope.analyze(&root).unwrap();
     let md = MarkdownReporter::format(&report);
-    assert!(md.contains("VERIFIED SECURE"));
+    assert!(md.contains("TRACE CHECKS PASSED"));
 }
 
 #[test]
 fn test_max_call_depth_threshold_exceeded() {
-    use soroban_authscope::{StrictVerifier, VerificationPolicy, AuthMismatch};
+    use soroban_authscope::{AuthMismatch, StrictVerifier, VerificationPolicy};
 
     let leaf = InvocationNode::new("C_LEAF", "action", vec![]).set_authorized(true);
     let child = InvocationNode::new("C_MID", "proxy", vec![])
@@ -191,8 +200,17 @@ fn test_max_call_depth_threshold_exceeded() {
 
     // root is depth 0, child is depth 1, leaf is depth 2.
     let verifier = StrictVerifier::new(VerificationPolicy::StrictAll).with_max_depth(1);
-    let err = verifier.verify(&root).expect_err("Call exceeding max depth 1 must fail");
-    assert!(err.violations.iter().any(|v| matches!(v, AuthMismatch::MaxDepthExceeded { depth: 2, max_depth: 1, .. })));
+    let err = verifier
+        .verify(&root)
+        .expect_err("Call exceeding max depth 1 must fail");
+    assert!(err.violations.iter().any(|v| matches!(
+        v,
+        AuthMismatch::MaxDepthExceeded {
+            depth: 2,
+            max_depth: 1,
+            ..
+        }
+    )));
 }
 
 #[test]
@@ -224,17 +242,26 @@ fn test_invocation_filter_matching() {
 fn test_invalid_function_identifier_rejection() {
     use soroban_authscope::AuthMismatch;
 
-    let invalid_call = InvocationNode::new("C_CONTRACT", "deposit$bad!name", vec![])
-        .set_authorized(true);
+    let invalid_call =
+        InvocationNode::new("C_CONTRACT", "deposit$bad!name", vec![]).set_authorized(true);
 
     let scope = AuthScope::strict();
-    let err = scope.analyze(&invalid_call).expect_err("Invalid function name must be rejected");
-    assert!(err.violations.iter().any(|v| matches!(v, AuthMismatch::InvalidFunctionIdentifier { .. })));
+    let err = scope
+        .analyze(&invalid_call)
+        .expect_err("Invalid function name must be rejected");
+    assert!(err
+        .violations
+        .iter()
+        .any(|v| matches!(v, AuthMismatch::InvalidFunctionIdentifier { .. })));
 
-    let too_long = InvocationNode::new("C_CONTRACT", "a".repeat(33), vec![])
-        .set_authorized(true);
-    let err_long = scope.analyze(&too_long).expect_err("Overlong function name must be rejected");
-    assert!(err_long.violations.iter().any(|v| matches!(v, AuthMismatch::InvalidFunctionIdentifier { .. })));
+    let too_long = InvocationNode::new("C_CONTRACT", "a".repeat(33), vec![]).set_authorized(true);
+    let err_long = scope
+        .analyze(&too_long)
+        .expect_err("Overlong function name must be rejected");
+    assert!(err_long
+        .violations
+        .iter()
+        .any(|v| matches!(v, AuthMismatch::InvalidFunctionIdentifier { .. })));
 }
 
 #[test]
@@ -288,12 +315,16 @@ fn test_sarif_reporter_schema() {
 
 #[test]
 fn test_caller_auth_requirement_rule() {
-    use soroban_authscope::{StrictVerifier, VerificationPolicy, AuthMismatch};
+    use soroban_authscope::{AuthMismatch, StrictVerifier, VerificationPolicy};
 
     let unauthenticated = InvocationNode::new("C_VAULT", "withdraw", vec![]).set_authorized(true);
-    let verifier = StrictVerifier::new(VerificationPolicy::StrictAll).with_require_caller_auth(true);
+    let verifier =
+        StrictVerifier::new(VerificationPolicy::StrictAll).with_require_caller_auth(true);
     let err = verifier.verify(&unauthenticated).unwrap_err();
-    assert!(err.violations.iter().any(|v| matches!(v, AuthMismatch::MissingCallerAuthentication { .. })));
+    assert!(err
+        .violations
+        .iter()
+        .any(|v| matches!(v, AuthMismatch::MissingCallerAuthentication { .. })));
 
     let authenticated = unauthenticated.with_invoker("G_CALLER");
     let ok = verifier.verify(&authenticated).unwrap();
@@ -318,10 +349,14 @@ fn test_auth_scope_with_max_depth_limiter() {
     // With max_depth 1: depth 2 will exceed threshold
     let scope_limited = AuthScope::strict().with_max_depth(1);
     let err = scope_limited.analyze(&deep_tree).unwrap_err();
-    assert!(err
-        .violations
-        .iter()
-        .any(|v| matches!(v, AuthMismatch::MaxDepthExceeded { depth: 2, max_depth: 1, .. })));
+    assert!(err.violations.iter().any(|v| matches!(
+        v,
+        AuthMismatch::MaxDepthExceeded {
+            depth: 2,
+            max_depth: 1,
+            ..
+        }
+    )));
 
     // With max_depth 3: valid
     let scope_ok = AuthScope::strict().with_max_depth(3);
@@ -343,7 +378,3 @@ fn test_terminal_reporter_ansi_color_formatting() {
     let out_err = TerminalReporter::format_colored(&report_err);
     assert!(out_err.contains("\x1b[31m✖ FAIL"));
 }
-
-
-
-

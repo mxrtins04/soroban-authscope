@@ -1,29 +1,40 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT_DIR"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/home/mxr/.cache/soroban29-target}"
+for tool in git cargo rustc; do
+    if ! command -v "$tool" >/dev/null; then
+        printf 'Missing prerequisite: %s\n' "$tool" >&2
+        exit 1
+    fi
+done
 
-echo "1/4 Running full soroban-authscope Rust, XDR, host-capture & E2E test suite..."
-cargo test -j 2
-rm -rf test_snapshots
-
-echo "2/4 Running live Soroban host multi-contract auth capture (DemoRouter -> DemoInnerVault)..."
-cargo run -q -- host-capture --max-depth 2 --format markdown >/dev/null
-
-echo "3/4 Verifying --deny-function policy blocks nested vault deposit (expect exit 2)..."
-set +e
-cargo run -q -- host-capture --deny-function deposit --format sarif >/dev/null
-RC=$?
-set -e
-if [ "$RC" -ne 2 ]; then
-  echo "Expected exit code 2 when --deny-function deposit triggers, got $RC" >&2
-  exit 1
+printf 'Repository HEAD: '
+git rev-parse HEAD
+if [[ -n "$(git status --porcelain)" ]]; then
+    printf 'Checking a working tree with local changes.\n'
 fi
+uname -sm
+rustc --version
+cargo --version
+cargo fmt --version
+cargo clippy --version
 
-echo "4/4 Verifying --allow-function allowlist passes on permitted calls (expect exit 0)..."
-cargo run -q -- host-capture --allow-function route_deposit --allow-function deposit --format json >/dev/null
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked --all-targets
+cargo test --locked --doc
 
-echo "All soroban-authscope verification checks passed."
+cargo run --locked --quiet -- inspect examples/flagship/router-swap.xdr.b64
+cargo run --locked --quiet -- check examples/flagship/router-swap.xdr.b64 \
+    --policy examples/flagship/policy.json
+
+code=0
+cargo run --locked --quiet -- check examples/flagship/wrong-recipient.xdr.b64 \
+    --policy examples/flagship/policy.json || code=$?
+if [[ "$code" -ne 2 ]]; then
+    printf 'Expected policy rejection (exit 2) for the wrong recipient, got %s\n' "$code" >&2
+    exit 1
+fi

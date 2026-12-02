@@ -1,7 +1,7 @@
 use crate::types::{AuthContractId, InvocationFunction, InvocationNode};
 use soroban_sdk::{
     contract, contractimpl,
-    testutils::{Address as _, AuthorizedFunction, AuthorizedInvocation},
+    testutils::{Address as _, AuthorizedFunction, AuthorizedInvocation, EnvTestConfig},
     Address, Env,
 };
 
@@ -28,7 +28,7 @@ impl DemoRouter {
     }
 }
 
-/// Captures live `soroban_sdk::Env::auths()` trees from real multi-contract Soroban host
+/// Captures `soroban_sdk::Env::auths()` trees from mocked multi-contract Soroban host
 /// invocations and converts them into `AuthScope` `InvocationNode` trees.
 pub struct HostAuthCapture;
 
@@ -69,10 +69,12 @@ impl HostAuthCapture {
         }
     }
 
-    /// Execute a real multi-contract `DemoRouter -> DemoInnerVault` call in `soroban_sdk::Env`
+    /// Execute a native multi-contract `DemoRouter -> DemoInnerVault` call in `soroban_sdk::Env`
     /// and return the captured `InvocationNode` authorization tree.
     pub fn capture_router_vault_auth_tree() -> Vec<InvocationNode> {
-        let env = Env::default();
+        let env = Env::new_with_config(EnvTestConfig {
+            capture_snapshot_at_drop: false,
+        });
         env.mock_all_auths();
 
         let vault_id = env.register(DemoInnerVault, ());
@@ -88,19 +90,23 @@ impl HostAuthCapture {
             .collect()
     }
 
-    /// Capture live router->vault auth tree and verify it directly against `AuthScope` max-depth policy.
-    pub fn verify_live_router_capture(max_depth: usize) -> Result<crate::DiagnosticReport, crate::DiagnosticReport> {
+    /// Capture mocked router-to-vault auth tree and verify it directly against `AuthScope` max-depth policy.
+    pub fn verify_live_router_capture(
+        max_depth: usize,
+    ) -> Result<crate::DiagnosticReport, crate::DiagnosticReport> {
         let trees = Self::capture_router_vault_auth_tree();
         let root = trees.first().expect("expected captured root auth tree");
-        crate::AuthScope::strict().with_max_depth(max_depth).analyze(root)
+        crate::AuthScope::strict()
+            .with_max_depth(max_depth)
+            .analyze(root)
     }
 
-    /// Format a live router->vault host authorization capture summary as Markdown.
+    /// Format a mocked router-to-vault host authorization capture summary as Markdown.
     pub fn format_capture_markdown() -> String {
         let trees = Self::capture_router_vault_auth_tree();
         let root = trees.first().expect("expected captured root auth tree");
         format!(
-            "# Soroban Live Host Auth Capture\n\n- **Root Function:** `{}`\n- **Sub-Invocations:** {}\n",
+            "# Soroban Mock SDK Host Capture\n\n- **Root Function:** `{}`\n- **Sub-Invocations:** {}\n",
             root.function.function_name,
             root.sub_invocations.len()
         )
