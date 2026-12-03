@@ -10,4 +10,4 @@
 | Legacy trace and mock capture | The supplied flags and synthetic wildcard markers are fixture data. The mock SDK demo omits fields and bypasses credential authentication. The legacy SARIF library renderer is unvalidated for interoperability. |
 | Operational use | The library accepts typed values from callers, while file and XDR read limits are enforced by the CLI and decoder. Callers should keep the exact checked entry bytes bound to any signing or submission operation. AuthScope has no wallet, RPC adapter, or production integration evidence. |
 
-The evidence currently covers local execution. See [EVIDENCE.md](EVIDENCE.md) for the hosted CI status.
+See [EVIDENCE.md](EVIDENCE.md) for local results and the exact revision verified by GitHub Actions.
