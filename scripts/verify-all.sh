@@ -26,7 +26,12 @@ cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --all-targets
 cargo test --locked --doc
+cargo test --locked --all-features --all-targets
 
+# Signing-boundary exact-byte digest binding example
+cargo run --locked --quiet --example signing_gate
+
+# Standalone entry: inspect, positive flagship, positive live Testnet RPC fixture, negative flagship
 cargo run --locked --quiet -- inspect examples/flagship/router-swap.xdr.b64
 cargo run --locked --quiet -- check examples/flagship/router-swap.xdr.b64 \
     --policy examples/flagship/policy.json
@@ -37,6 +42,28 @@ code=0
 cargo run --locked --quiet -- check examples/flagship/wrong-recipient.xdr.b64 \
     --policy examples/flagship/policy.json || code=$?
 if [[ "$code" -ne 2 ]]; then
-    printf 'Expected policy rejection (exit 2) for the wrong recipient, got %s\n' "$code" >&2
+    printf 'Expected policy rejection (exit 2) for wrong-recipient entry, got %s\n' "$code" >&2
+    exit 1
+fi
+
+# Transaction envelope: inspect-tx, positive check-tx, negative smuggled classic op
+cargo run --locked --quiet -- inspect-tx examples/flagship/router-swap-tx.xdr.b64
+cargo run --locked --quiet -- check-tx examples/flagship/router-swap-tx.xdr.b64 \
+    --policy examples/flagship/policy.json
+
+code=0
+cargo run --locked --quiet -- check-tx examples/flagship/smuggled-payment-tx.xdr.b64 \
+    --policy examples/flagship/policy.json || code=$?
+if [[ "$code" -ne 2 ]]; then
+    printf 'Expected policy rejection (exit 2) for smuggled-payment envelope, got %s\n' "$code" >&2
+    exit 1
+fi
+
+# Malformed XDR must fail closed with exit 1
+code=0
+printf '!!!' | cargo run --locked --quiet -- check - \
+    --policy examples/flagship/policy.json || code=$?
+if [[ "$code" -ne 1 ]]; then
+    printf 'Expected input error (exit 1) for malformed XDR, got %s\n' "$code" >&2
     exit 1
 fi

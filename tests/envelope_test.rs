@@ -257,3 +257,73 @@ fn non_soroban_op_smuggling_empty_auth_set_and_tx_v0_are_rejected() {
     // Keep AccountId/PublicKey unused-import free by confirming source account address type if needed
     let _ = AccountId(PublicKey::PublicKeyTypeEd25519(Uint256([1; 32])));
 }
+
+#[test]
+fn multi_operation_envelope_preserves_exact_operation_and_entry_indices() {
+    let good = XdrAuthDecoder::decode_entry_base64(ENTRY_B64).unwrap();
+    let bad = XdrAuthDecoder::decode_entry_base64(BAD_ENTRY_B64).unwrap();
+
+    // Op 0 has 2 passing entries; Op 1 has 1 failing entry.
+    let multi_op = tx_v1_envelope(vec![
+        invoke_op(vec![good.clone(), good.clone()]),
+        invoke_op(vec![bad]),
+    ]);
+    let b64 = XdrAuthDecoder::encode_envelope_base64(&multi_op).unwrap();
+
+    let inspected = run_cli(&["inspect-tx", "-"], Some(&b64), 0);
+    assert_eq!(inspected["envelope"]["operation_count"], 2);
+    assert_eq!(
+        inspected["envelope"]["soroban_operation_indices"],
+        serde_json::json!([0, 1])
+    );
+    let entries = inspected["envelope"]["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[0]["operation_index"], 0);
+    assert_eq!(entries[0]["entry_index"], 0);
+    assert_eq!(entries[1]["operation_index"], 0);
+    assert_eq!(entries[1]["entry_index"], 1);
+    assert_eq!(entries[2]["operation_index"], 1);
+    assert_eq!(entries[2]["entry_index"], 0);
+
+    let checked = run_cli(&["check-tx", "-", "--policy", POLICY_PATH], Some(&b64), 2);
+    assert_eq!(checked["status"], "policy_fail");
+    let eval_entries = checked["envelope"]["entries"].as_array().unwrap();
+    assert_eq!(eval_entries[0]["status"], "policy_pass");
+    assert_eq!(eval_entries[1]["status"], "policy_pass");
+    assert_eq!(eval_entries[2]["operation_index"], 1);
+    assert_eq!(eval_entries[2]["entry_index"], 0);
+    assert_eq!(eval_entries[2]["status"], "policy_fail");
+}
+
+#[test]
+fn unsupported_entry_in_multi_entry_envelope_and_malformed_envelopes_fail_closed() {
+    let good = XdrAuthDecoder::decode_entry_base64(ENTRY_B64).unwrap();
+    let mut unsupported = good.clone();
+    unsupported.root_invocation.function =
+        stellar_xdr::SorobanAuthorizedFunction::CreateContractV2HostFn(Default::default());
+
+    let mixed_unsupported = tx_v1_envelope(vec![invoke_op(vec![good, unsupported])]);
+    let b64 = XdrAuthDecoder::encode_envelope_base64(&mixed_unsupported).unwrap();
+    let report = run_cli(&["check-tx", "-", "--policy", POLICY_PATH], Some(&b64), 1);
+    assert_eq!(report["status"], "unsupported_policy_input");
+    assert_eq!(report["envelope"]["entries"][0]["status"], "policy_pass");
+    assert_eq!(
+        report["envelope"]["entries"][1]["status"],
+        "unsupported_policy_input"
+    );
+
+    // Malformed, empty, and oversized envelopes cannot pass
+    for (payload, expected_status) in [
+        ("not-valid-base64!!!", "invalid_or_unsupported_xdr"),
+        ("AAAAAg==", "invalid_or_unsupported_xdr"),
+        ("", "empty_input"),
+        (&"A".repeat(256 * 1024 + 1), "input_error"),
+    ] {
+        let out = run_cli(
+            &["check-tx", "-", "--policy", POLICY_PATH],
+            Some(payload),
+            1,
+        );
+        assert_eq!(out["status"], expected_status);
+    }
+}
