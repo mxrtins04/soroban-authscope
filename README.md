@@ -10,6 +10,7 @@
 - **What rules you can enforce:** Declarative schema-v1 JSON policies supporting contract and contract/function allowlists and denylists, credential kind/address and CAP-71 `address_with_delegates` tree pinning, invocation-depth caps, exact invocation-path + child-count + typed `ScVal` argument matching, and strict-width inclusive numeric bounds (`arg_bounds`).
 - **What the output establishes:** A deterministic JSON decision (`policy_pass` exit `0`, `policy_fail` exit `2`, error/unsupported exit `1`) with exact failing `rule_id` and invocation `path`, plus canonical XDR SHA-256 digests (`entry_xdr_sha256` / `envelope_xdr_sha256`) so the consuming wallet or relayer can verify the exact bytes handed to its signer.
 - **What it explicitly does NOT establish:** AuthScope does **not** replace the Stellar SDK, verify cryptographic signatures, check account thresholds/nonces/expiry, prove Soroban runtime authorization, validate transaction fees or ledger state, or establish economic safety. Both `credential_verification` and `runtime_authorization` are always `not_checked`.
+- **Protocol 30 / XDR boundary (explicitly constrained):** Decoding pins `stellar-xdr 28.0.0` (matching `soroban-sdk 29.0.1`). CAP-71 `AddressV2` and `AddressWithDelegates`, `Tx` v1, and `TxFeeBump` are supported; Protocol 30 CAP-0084 `SC_ADDRESS_TYPE_MUXED_CONTRACT` (`W...`) addresses fail closed at decode time (`invalid_or_unsupported_xdr`, exit `1`) and can never return `policy_pass`.
 
 ```text
 Upstream XDR (Entry or TxEnvelope)
@@ -35,9 +36,11 @@ From the repository root with Rust 1.95.0:
 cargo run --locked -- check examples/flagship/router-swap.xdr.b64 --policy examples/flagship/policy.json
 cargo run --locked -- check examples/flagship/wrong-recipient.xdr.b64 --policy examples/flagship/policy.json
 
-# 2. Full TransactionEnvelope check (clean TxV1 pass exit 0, smuggled Payment op exit 2)
+# 2. Full TransactionEnvelope checks (single-op TxV1, smuggled Payment op exit 2, and 2-op / 3-entry TxFeeBump treasury batch)
 cargo run --locked -- check-tx examples/flagship/router-swap-tx.xdr.b64 --policy examples/flagship/policy.json
 cargo run --locked -- check-tx examples/flagship/smuggled-payment-tx.xdr.b64 --policy examples/flagship/policy.json
+cargo run --locked -- check-tx examples/multi-entry-treasury/valid-feebump-tx.xdr.b64 --policy examples/multi-entry-treasury/policy.json
+cargo run --locked -- check-tx examples/multi-entry-treasury/overcap-op1-feebump-tx.xdr.b64 --policy examples/multi-entry-treasury/policy.json
 
 # 3. Real Stellar Testnet RPC simulation fixture (Protocol 30 Native XLM SAC transfer, 1 XLM cap)
 cargo run --locked -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 --policy examples/testnet-rpc/policy.json
@@ -57,11 +60,13 @@ With Rust 1.95.0 and dependencies cached (`cargo fetch --locked`), `CARGO_NET_OF
 
 ## Documentation
 
+- [Clean-clone reviewer verification guide](docs/REVIEWER_VERIFICATION.md)
 - [CLI and policy format](docs/CLI_GUIDE.md)
 - [Architecture](docs/architecture.md)
 - [Verification evidence](docs/EVIDENCE.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
 - [External validation research](docs/EXTERNAL_VALIDATION.md)
+- [External technical review brief](docs/EXTERNAL_REVIEW_BRIEF.md)
 - [Engineering review & alternatives](docs/REVIEW.md)
 - [Contributing](CONTRIBUTING.md)
 
