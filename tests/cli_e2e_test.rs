@@ -115,6 +115,7 @@ fn known_unsupported_constructs_are_inspectable_and_cannot_pass_policy() {
         .contains("delegated credentials"));
 }
 
+#[cfg(feature = "legacy-mock-demo")]
 #[test]
 fn mock_host_capture_retains_depth_and_function_checks() {
     let run = |args: &[&str]| {

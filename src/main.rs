@@ -1,8 +1,10 @@
 mod entry_cli;
 
+#[cfg(feature = "legacy-mock-demo")]
+use soroban_authscope::HostAuthCapture;
 use soroban_authscope::{
-    AuthMismatch, AuthScope, DiagnosticReport, HostAuthCapture, InvocationFilter, InvocationNode,
-    MarkdownReporter, TraceParser, TreeVisualizer,
+    AuthMismatch, AuthScope, DiagnosticReport, InvocationFilter, InvocationNode, MarkdownReporter,
+    TraceParser, TreeVisualizer,
 };
 use std::env;
 use std::fs;
@@ -21,10 +23,13 @@ fn print_usage() {
     println!("soroban-authscope: Soroban authorization entry inspection and policy checks");
     println!();
     println!("Usage:");
-    println!("  soroban-authscope <trace.json> [options]");
     println!("  soroban-authscope inspect <xdr-file|->");
     println!("  soroban-authscope check <xdr-file|-> --policy <policy.json>");
+    println!("  soroban-authscope inspect-tx <tx-envelope-file|->");
+    println!("  soroban-authscope check-tx <tx-envelope-file|-> --policy <policy.json> [--allow-non-soroban]");
     println!("  soroban-authscope xdr <base64-or-file>");
+    println!("  soroban-authscope <trace.json> [options]");
+    #[cfg(feature = "legacy-mock-demo")]
     println!("  soroban-authscope host-capture [options]");
     println!();
     println!("Legacy trace and mock capture options:");
@@ -221,9 +226,10 @@ fn main() {
     }
 
     match args[1].as_str() {
-        "inspect" | "check" | "xdr" => {
+        "inspect" | "check" | "inspect-tx" | "check-tx" | "xdr" => {
             process::exit(i32::from(entry_cli::execute(&args[1], &args[2..])));
         }
+        #[cfg(feature = "legacy-mock-demo")]
         "host-capture" => {
             let opts = parse_opts(&args[2..]);
             let mut trees = HostAuthCapture::capture_router_vault_auth_tree();
@@ -249,6 +255,13 @@ fn main() {
             if res.is_err() {
                 process::exit(2);
             }
+        }
+        #[cfg(not(feature = "legacy-mock-demo"))]
+        "host-capture" => {
+            eprintln!(
+                "The legacy mock host-capture demo is disabled by default; rebuild with --features legacy-mock-demo to run it."
+            );
+            process::exit(1);
         }
         file_path => {
             let opts = parse_opts(&args[2..]);

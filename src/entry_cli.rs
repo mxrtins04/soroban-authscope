@@ -2,6 +2,7 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 
 use serde_json::{json, Value};
+use soroban_authscope::envelope::EnvelopeAuthSet;
 use soroban_authscope::policy::Policy;
 use soroban_authscope::xdr_decoder::MAX_INPUT_BYTES;
 use soroban_authscope::XdrAuthDecoder;
@@ -23,7 +24,63 @@ pub(super) fn read_input(path: &str) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| "input must be UTF-8 text".into())
 }
 
+fn run_tx(command: &str, args: &[String]) -> Result<(u8, Value), (&'static str, String)> {
+    let usage = || {
+        (
+            "usage_error",
+            "expected inspect-tx FILE or check-tx FILE --policy POLICY [--allow-non-soroban] (use - for XDR stdin)".into(),
+        )
+    };
+    let (input_path, policy_file, allow_non_soroban) = match (command, args) {
+        ("inspect-tx", [input]) => (input, None, false),
+        ("check-tx", [input, flag, policy]) if flag == "--policy" && policy != "-" => {
+            (input, Some(policy), false)
+        }
+        ("check-tx", [input, flag, policy, opt])
+            if flag == "--policy" && policy != "-" && opt == "--allow-non-soroban" =>
+        {
+            (input, Some(policy), true)
+        }
+        ("check-tx", [input, opt, flag, policy])
+            if opt == "--allow-non-soroban" && flag == "--policy" && policy != "-" =>
+        {
+            (input, Some(policy), true)
+        }
+        _ => return Err(usage()),
+    };
+
+    let raw = read_input(input_path).map_err(|error| ("input_error", error))?;
+    let envelope = XdrAuthDecoder::decode_envelope_base64(&raw)
+        .map_err(|error| (error.status(), error.to_string()))?;
+    let auth_set =
+        EnvelopeAuthSet::extract(&envelope).map_err(|error| (error.status(), error.to_string()))?;
+
+    let mut report = json!({
+        "schema_version": 1,
+        "status": "decoded",
+        "credential_verification": "not_checked",
+        "runtime_authorization": "not_checked",
+    });
+
+    let Some(policy_file) = policy_file else {
+        report["envelope"] =
+            serde_json::to_value(&auth_set).map_err(|error| ("report_error", error.to_string()))?;
+        return Ok((0, report));
+    };
+
+    let policy_json = read_input(policy_file).map_err(|error| ("invalid_policy", error))?;
+    let policy = Policy::from_json(&policy_json).map_err(|error| ("invalid_policy", error))?;
+    let (code, evaluation) = auth_set.evaluate(&policy, allow_non_soroban);
+    report["status"] = json!(evaluation.status);
+    report["envelope"] =
+        serde_json::to_value(&evaluation).map_err(|error| ("report_error", error.to_string()))?;
+    Ok((code, report))
+}
+
 fn run(command: &str, args: &[String]) -> Result<(u8, Value), (&'static str, String)> {
+    if matches!(command, "inspect-tx" | "check-tx") {
+        return run_tx(command, args);
+    }
     let usage = || {
         (
             "usage_error",
@@ -44,9 +101,12 @@ fn run(command: &str, args: &[String]) -> Result<(u8, Value), (&'static str, Str
     };
     let entry = XdrAuthDecoder::decode_entry_base64(&input)
         .map_err(|error| (error.status(), error.to_string()))?;
+    let entry_sha256 = XdrAuthDecoder::entry_sha256_hex(&entry)
+        .map_err(|error| ("report_error", error.to_string()))?;
     let mut report = json!({
         "schema_version": 1,
         "status": "decoded",
+        "entry_xdr_sha256": entry_sha256,
         "credential_verification": "not_checked",
         "runtime_authorization": "not_checked",
     });

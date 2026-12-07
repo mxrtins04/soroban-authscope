@@ -1,4 +1,6 @@
+pub mod envelope;
 pub mod filter;
+#[cfg(feature = "legacy-mock-demo")]
 pub mod host_capture;
 pub mod parser;
 pub mod policy;
@@ -8,7 +10,11 @@ pub mod verifier;
 pub mod visualizer;
 pub mod xdr_decoder;
 
+pub use envelope::{
+    EntryEvaluation, EnvelopeAuthSet, EnvelopeError, EnvelopeEvaluation, ExtractedAuthEntry,
+};
 pub use filter::InvocationFilter;
+#[cfg(feature = "legacy-mock-demo")]
 pub use host_capture::HostAuthCapture;
 pub use parser::{ParseError, TraceEnvelope, TraceParser};
 pub use reporter::{

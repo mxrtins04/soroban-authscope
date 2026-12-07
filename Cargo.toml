@@ -7,9 +7,15 @@ authors = ["mxr <olatunbosunmartins14@gmail.com>"]
 description = "Offline inspection and policy checks for Soroban authorization entries"
 license = "Apache-2.0 OR MIT"
 
+[features]
+default = []
+legacy-mock-demo = []
+
 [dependencies]
+hex = "0.4.3"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sha2 = "0.10.9"
 thiserror = "2.0"
 stellar-xdr = { version = "28.0.0", features = ["std", "base64", "serde"] }
 soroban-sdk = { version = "29.0.1", features = ["testutils"] }

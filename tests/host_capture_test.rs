@@ -1,3 +1,5 @@
+#![cfg(feature = "legacy-mock-demo")]
+
 use soroban_authscope::{AuthScope, HostAuthCapture};
 
 #[test]
