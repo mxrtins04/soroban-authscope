@@ -61,9 +61,14 @@ impl XdrAuthDecoder {
         entry.to_xdr_base64(xdr_limits())
     }
 
+    /// Serializes a `SorobanAuthorizationEntry` to canonical XDR bytes under the configured limits.
+    pub fn encode_entry_bytes(entry: &SorobanAuthorizationEntry) -> Result<Vec<u8>, Error> {
+        entry.to_xdr(xdr_limits())
+    }
+
     /// Computes the lowercase hex SHA-256 digest of the canonical XDR bytes for an authorization entry.
     pub fn entry_sha256_hex(entry: &SorobanAuthorizationEntry) -> Result<String, Error> {
-        let bytes = entry.to_xdr(xdr_limits())?;
+        let bytes = Self::encode_entry_bytes(entry)?;
         Ok(hex::encode(Sha256::digest(&bytes)))
     }
 
@@ -87,9 +92,14 @@ impl XdrAuthDecoder {
         envelope.to_xdr_base64(xdr_limits())
     }
 
+    /// Serializes a `TransactionEnvelope` to canonical XDR bytes under the configured limits.
+    pub fn encode_envelope_bytes(envelope: &TransactionEnvelope) -> Result<Vec<u8>, Error> {
+        envelope.to_xdr(xdr_limits())
+    }
+
     /// Computes the lowercase hex SHA-256 digest of the canonical XDR bytes for a `TransactionEnvelope`.
     pub fn envelope_sha256_hex(envelope: &TransactionEnvelope) -> Result<String, Error> {
-        let bytes = envelope.to_xdr(xdr_limits())?;
+        let bytes = Self::encode_envelope_bytes(envelope)?;
         Ok(hex::encode(Sha256::digest(&bytes)))
     }
 }

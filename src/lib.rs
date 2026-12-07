@@ -5,6 +5,7 @@ pub mod host_capture;
 pub mod parser;
 pub mod policy;
 pub mod reporter;
+pub mod signing_boundary;
 pub mod types;
 pub mod verifier;
 pub mod visualizer;
@@ -20,6 +21,9 @@ pub use parser::{ParseError, TraceEnvelope, TraceParser};
 pub use reporter::{
     JsonSummaryReporter, MarkdownReporter, SarifReport, SarifReporter, SummaryStatistics,
     TerminalReporter,
+};
+pub use signing_boundary::{
+    BoundEntryDecision, BoundEnvelopeDecision, BoundEnvelopeEntry, SigningGate, SigningGateError,
 };
 pub use types::{AuthContractId, AuthVal, InvocationFunction, InvocationNode};
 pub use verifier::{AuthMismatch, DiagnosticReport, StrictVerifier, VerificationPolicy};
