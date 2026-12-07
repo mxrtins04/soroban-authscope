@@ -2,6 +2,9 @@
 /target
 **/*.rs.bk
 
+# Node example dependencies
+node_modules/
+
 # Environment & editor
 .DS_Store
 *.swp

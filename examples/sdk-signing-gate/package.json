@@ -1,0 +1,14 @@
+{
+  "name": "soroban-authscope-sdk-signing-gate",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pre-signing policy gate integration harness calling @stellar/stellar-sdk authorizeEntry only after AuthScope policy pass and canonical XDR SHA-256 verification",
+  "scripts": {
+    "test": "node --test test-signing-gate.mjs",
+    "demo": "node demo.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}

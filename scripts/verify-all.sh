@@ -67,3 +67,12 @@ if [[ "$code" -ne 1 ]]; then
     printf 'Expected input error (exit 1) for malformed XDR, got %s\n' "$code" >&2
     exit 1
 fi
+
+# Real @stellar/stellar-sdk authorizeEntry() signing-boundary integration harness
+if command -v node >/dev/null && command -v npm >/dev/null && [[ -d examples/sdk-signing-gate/node_modules ]]; then
+    cargo build --locked --quiet
+    npm --prefix examples/sdk-signing-gate test
+    npm --prefix examples/sdk-signing-gate run demo
+else
+    printf 'Skipping examples/sdk-signing-gate (Node/npm or examples/sdk-signing-gate/node_modules not installed; run npm --prefix examples/sdk-signing-gate ci).\n' >&2
+fi
