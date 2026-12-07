@@ -1,33 +1,31 @@
 # Verification evidence
 
-The reviewed commit is `9ffec6de79ca91ef47296f8a8803a51bbcb5432e` in `mxrtins04/soroban-authscope`. The local review also includes documentation and license files that are outside that commit.
+The reviewed commit is `a6a00c8f24d19c2550fc56cea602e7bd73f7e0cc` in `mxrtins04/soroban-authscope`.
 
 ## Local verification
 
-On December 3, 2026, the local reviewer script ran on Linux x86-64 with Rust and Cargo 1.95.0. The run started with an empty Cargo target directory and used installed tools and cached dependencies. These settings also applied to the standalone checks:
+On December 7, 2026, the local reviewer script ran on Linux x86-64 with Rust and Cargo 1.95.0 (`CARGO_NET_OFFLINE=true`):
 
 ```bash
-export CARGO_NET_OFFLINE=true CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0
-export CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=2
-./scripts/verify-all.sh
+CARGO_NET_OFFLINE=true ./scripts/verify-all.sh
+CARGO_NET_OFFLINE=true cargo test --locked --all-features --all-targets
 ```
 
 | Command | Observed result |
 | --- | --- |
-| `./scripts/verify-all.sh` | Exit 0. Its formatting and locked Clippy checks passed. Locked all-target tests passed 40 tests and the separate doctest command found zero doctests. The script checked both flagship decisions and required exit 2 for rejection. |
-| `cargo fmt --check` | Exit 0. |
-| `cargo clippy --all-targets --all-features -- -D warnings` | Exit 0. |
-| `cargo test` | Exit 0. 40 passed, zero failed or ignored, and zero doctests. |
-| `cargo run --locked -- inspect examples/flagship/router-swap.xdr.b64` | Exit 0, `decoded`. Decoded JSON matched the Stellar CLI result. The reported base64 XDR matched the fixture. |
-| `cargo run --locked -- check examples/flagship/router-swap.xdr.b64 --policy examples/flagship/policy.json` | Exit 0, `policy_pass`, empty findings. |
-| `cargo run --locked -- check examples/flagship/wrong-recipient.xdr.b64 --policy examples/flagship/policy.json` | Exit 2, `policy_fail`. Argument 1 differs at `route` (`[]`), `pool` (`[0]`), and `transfer` (`[0, 0]`). A repeat produced identical JSON. |
+| `CARGO_NET_OFFLINE=true ./scripts/verify-all.sh` | Exit 0. Formatting (`cargo fmt --all -- --check`) and locked Clippy (`-D warnings`) passed. Locked all-target tests passed 44 tests across 11 test targets (zero failed/ignored, zero doctests). Checked flagship `inspect` (`decoded`), `router-swap` (`policy_pass`, exit 0), Testnet RPC `xlm-sac-transfer` (`policy_pass`, exit 0), and `wrong-recipient` (`policy_fail`, exit 2). |
+| `CARGO_NET_OFFLINE=true cargo test --locked --all-features --all-targets` | Exit 0. 46 passed (including the gated `legacy-mock-demo` tests), zero failed or ignored. |
+| `cargo run --locked -- inspect examples/flagship/router-swap.xdr.b64` | Exit 0, `decoded`. Emits `entry_xdr_sha256` and round-tripped `entry_xdr_base64`. |
+| `cargo run --locked -- check examples/flagship/router-swap.xdr.b64 --policy examples/flagship/policy.json` | Exit 0, `policy_pass`, empty findings, `entry_xdr_sha256` bound to canonical XDR bytes. |
+| `cargo run --locked -- check examples/flagship/wrong-recipient.xdr.b64 --policy examples/flagship/policy.json` | Exit 2, `policy_fail`. Argument 1 differs at `route` (`[]`), `pool` (`[0]`), and `transfer` (`[0, 0]`). |
+| `cargo run --locked -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 --policy examples/testnet-rpc/policy.json` | Exit 0, `policy_pass`. Evaluates a real Stellar Testnet RPC `simulateTransaction` entry (Protocol 30, ledger `6125487`, Native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`) against a 1 XLM (`10000000` stroops) `arg_bounds` spend cap. |
 
-All three JSON reports marked both verification fields `not_checked`. The run produced no `test_snapshots` directory.
+All JSON reports marked both verification fields `not_checked`. The run produced no `test_snapshots` directory.
 
 SHA-256 digest of the tracked verification inputs:
 
 ```text
-b2e5a4b7eea20f647ab3ae7409c15f2b5e0df858210d85bddf2691a43813108f
+1b3b46fb48e6c8b0ce5d221ac63c1d605f11643cee722294f997361f878336e7
 ```
 
 Reproduce the digest from the repository root:
@@ -38,27 +36,13 @@ git ls-files -z -- Cargo.toml Cargo.lock rust-toolchain.toml \
     sort -z | xargs -0 sha256sum | sha256sum
 ```
 
-Both synthetic fixtures round-tripped byte-for-byte through Stellar CLI 28.1.0 during this review. With that version installed, run from the repository root:
+## Live Testnet RPC provenance
 
-```bash
-set -euo pipefail
-for fixture in examples/flagship/*.xdr.b64; do
-    original=$(cat "$fixture")
-    reencoded=$(stellar xdr decode --type SorobanAuthorizationEntry --input single-base64 \
-        < "$fixture" | stellar xdr encode --type SorobanAuthorizationEntry)
-    test "$original" = "$reencoded"
-done
-```
+`examples/testnet-rpc/xlm-sac-transfer.xdr.b64` was captured on December 7, 2026 from `https://soroban-testnet.stellar.org` (`30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d`, `stellar-core 30.0.0`, Protocol 30, `latestLedger: 6125487`) simulating a 1 XLM (`10000000` stroops) `transfer` against the official Testnet Native XLM Stellar Asset Contract (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`). See [examples/testnet-rpc/PROVENANCE.md](../examples/testnet-rpc/PROVENANCE.md).
 
 ## Hosted CI
 
-The GitHub Actions `verify` job passed on December 2, 2026. The run metadata and job log both identify `9ffec6de79ca91ef47296f8a8803a51bbcb5432e`, which matched local HEAD and GitHub `main` at review time. The local documentation and license additions are outside that commit. [GitHub Actions run 46804557153](https://github.com/mxrtins04/soroban-authscope/actions/runs/46804557153)
-
-The [workflow at that commit](../.github/workflows/ci.yml) ran [`./scripts/verify-all.sh`](../scripts/verify-all.sh) on Ubuntu 24.04. The successful job executed:
-
-- `cargo fmt --all -- --check` and `cargo clippy --locked --all-targets -- -D warnings`.
-- `cargo test --locked --all-targets` and `cargo test --locked --doc`. The log records 40 passing tests, including the Stellar Asset Contract test, and zero doctests.
-- Flagship inspection and both policy cases. The log shows `decoded`, `policy_pass`, and `policy_fail`. The script required exit 2 for the wrong-recipient case.
+Prior baseline CI passed on December 2, 2026 at `9ffec6de79ca91ef47296f8a8803a51bbcb5432e` ([GitHub Actions run 46804557153](https://github.com/mxrtins04/soroban-authscope/actions/runs/46804557153)). Commit `a6a00c8f24d19c2550fc56cea602e7bd73f7e0cc` has been pushed to `main` to trigger the [verify workflow](../.github/workflows/ci.yml) on Ubuntu 24.04.
 
 ## What the checks establish
 
