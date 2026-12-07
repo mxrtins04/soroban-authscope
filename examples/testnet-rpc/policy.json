@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "source_account_only",
+      "condition": {
+        "type": "credential",
+        "kind": "source_account"
+      }
+    },
+    {
+      "id": "xlm_sac_only",
+      "condition": {
+        "type": "allow_contracts",
+        "contracts": [
+          "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC"
+        ]
+      }
+    },
+    {
+      "id": "transfer_only",
+      "condition": {
+        "type": "allow_functions",
+        "calls": [
+          {
+            "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+            "function": "transfer"
+          }
+        ]
+      }
+    },
+    {
+      "id": "flat_invocation",
+      "condition": {
+        "type": "max_depth",
+        "depth": 0
+      }
+    },
+    {
+      "id": "max_one_xlm",
+      "condition": {
+        "type": "arg_bounds",
+        "path": [],
+        "arg_index": 2,
+        "value_type": "i128",
+        "min": "1",
+        "max": "10000000"
+      }
+    }
+  ]
+}

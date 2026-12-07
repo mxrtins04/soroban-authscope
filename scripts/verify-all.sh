@@ -30,6 +30,8 @@ cargo test --locked --doc
 cargo run --locked --quiet -- inspect examples/flagship/router-swap.xdr.b64
 cargo run --locked --quiet -- check examples/flagship/router-swap.xdr.b64 \
     --policy examples/flagship/policy.json
+cargo run --locked --quiet -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 \
+    --policy examples/testnet-rpc/policy.json
 
 code=0
 cargo run --locked --quiet -- check examples/flagship/wrong-recipient.xdr.b64 \
