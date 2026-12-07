@@ -20,7 +20,7 @@ struct CliOpts<'a> {
 }
 
 fn print_usage() {
-    println!("soroban-authscope: Soroban authorization entry inspection and policy checks");
+    println!("soroban-authscope: pre-signing policy gate for Soroban authorization XDR");
     println!();
     println!("Usage:");
     println!("  soroban-authscope inspect <xdr-file|->");

@@ -1,31 +1,67 @@
 # Soroban AuthScope
 
-AuthScope is an offline Soroban authorization policy checker for wallet and relayer engineers. Use it before signing to check whether an entry supplied by an upstream component requests the calls and arguments your application expects. Contract teams can run the same check in continuous integration (CI).
+**A pre-signing policy gate for Soroban wallets and relayers, evaluating authorization XDR against application-defined rules and binding decisions to the exact bytes checked.**
 
-The command line accepts either a standalone `SorobanAuthorizationEntry` (`inspect` / `check`) or a full Stellar `TransactionEnvelope` (`inspect-tx` / `check-tx`, supporting `Tx` v1 and `TxFeeBump`) in base64 XDR, from a file or standard input. A policy can allow or deny contracts and contract/function pairs, match the declared credential kind, address, and CAP-71 delegate tree, cap invocation depth, enforce inclusive numeric bounds (`arg_bounds`) on typed `ScVal` arguments, and require calls at exact paths with typed arguments and child counts. Every JSON report includes canonical XDR SHA-256 digests (`entry_xdr_sha256` / `envelope_xdr_sha256`) so signers can bind decisions to the exact checked bytes.
+## Why AuthScope
 
-AuthScope checks application policy only. It performs no cryptographic credential or signature verification. An offline policy decision establishes no Soroban runtime authorization. Both report fields are always `not_checked`.
+- **Who uses it:** Soroban wallet developers, relayer and fee-bump service operators, signing-service teams, and smart-account/contract engineers running CI checks.
+- **When in the workflow:** Immediately **before signing or submitting** authorization XDR received from an upstream dApp, agent, or RPC simulation response.
+- **What input it evaluates:** Base64-encoded Stellar XDR for either a standalone `SorobanAuthorizationEntry` (`inspect` / `check`) or a full `TransactionEnvelope` (`inspect-tx` / `check-tx`, supporting `Tx` v1 and `TxFeeBump`).
+- **What rules you can enforce:** Declarative schema-v1 JSON policies supporting contract and contract/function allowlists and denylists, credential kind/address and CAP-71 `address_with_delegates` tree pinning, invocation-depth caps, exact invocation-path + child-count + typed `ScVal` argument matching, and strict-width inclusive numeric bounds (`arg_bounds`).
+- **What the output establishes:** A deterministic JSON decision (`policy_pass` exit `0`, `policy_fail` exit `2`, error/unsupported exit `1`) with exact failing `rule_id` and invocation `path`, plus canonical XDR SHA-256 digests (`entry_xdr_sha256` / `envelope_xdr_sha256`) so the consuming wallet or relayer can verify the exact bytes handed to its signer.
+- **What it explicitly does NOT establish:** AuthScope does **not** replace the Stellar SDK, verify cryptographic signatures, check account thresholds/nonces/expiry, prove Soroban runtime authorization, validate transaction fees or ledger state, or establish economic safety. Both `credential_verification` and `runtime_authorization` are always `not_checked`.
 
-## Try it
-
-From the repository root with Rust 1.95.0, run:
-
-```bash
-cargo run --locked -- check examples/flagship/router-swap.xdr.b64 --policy examples/flagship/policy.json
-cargo run --locked -- check examples/flagship/wrong-recipient.xdr.b64 --policy examples/flagship/policy.json
-cargo run --locked -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 --policy examples/testnet-rpc/policy.json
+```text
+Upstream XDR (Entry or TxEnvelope)
+        │
+        ▼
+  soroban-authscope check / check-tx --policy policy.json
+        │   • typed stellar-xdr 28 decoding (256 KiB / depth 64 bounds)
+        │   • fail-closed declarative policy evaluation
+        │   • canonical XDR SHA-256 digest (entry_xdr_sha256 / envelope_xdr_sha256)
+        ▼
+  Wallet / Relayer Signing Boundary
+        │   • verify sha256(bytes_to_sign) == bound digest before signing
+        ▼
+  Stellar SDK / Signer
 ```
 
-The first two commands evaluate synthetic Router → Pool → Token XDR fixtures (`policy_pass` exit 0 vs `policy_fail` exit 2 at `[0, 0]`). The third evaluates a real `SorobanAuthorizationEntry` captured from Stellar Testnet RPC (`simulateTransaction` against the Testnet Native XLM Stellar Asset Contract, see [examples/testnet-rpc/PROVENANCE.md](examples/testnet-rpc/PROVENANCE.md)) against a 1 XLM spend-cap policy. Input and evaluation errors exit 1.
+## Reproduce the flagship proof
 
-Use `cargo run --locked -- inspect examples/flagship/router-swap.xdr.b64` or `inspect-tx <envelope.xdr.b64>` to see decoded entries and their canonical XDR SHA-256 digests.
+From the repository root with Rust 1.95.0:
 
-Run the same checks as CI with `./scripts/verify-all.sh`. Installing the pinned toolchain and fetching dependencies can require network access on the first run. The suite needs no network endpoint, account credentials, or keys.
+```bash
+# 1. Synthetic Router -> Pool -> Token entry (pass exit 0, wrong recipient exit 2)
+cargo run --locked -- check examples/flagship/router-swap.xdr.b64 --policy examples/flagship/policy.json
+cargo run --locked -- check examples/flagship/wrong-recipient.xdr.b64 --policy examples/flagship/policy.json
+
+# 2. Full TransactionEnvelope check (clean TxV1 pass exit 0, smuggled Payment op exit 2)
+cargo run --locked -- check-tx examples/flagship/router-swap-tx.xdr.b64 --policy examples/flagship/policy.json
+cargo run --locked -- check-tx examples/flagship/smuggled-payment-tx.xdr.b64 --policy examples/flagship/policy.json
+
+# 3. Real Stellar Testnet RPC simulation fixture (Protocol 30 Native XLM SAC transfer, 1 XLM cap)
+cargo run --locked -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 --policy examples/testnet-rpc/policy.json
+
+# 4. Exact-byte signing-boundary binding example
+cargo run --locked --example signing_gate
+```
+
+Run the complete local verification suite (same commands as CI):
+
+```bash
+./scripts/verify-all.sh
+```
+
+With Rust 1.95.0 and dependencies cached (`cargo fetch --locked`), `CARGO_NET_OFFLINE=true ./scripts/verify-all.sh` runs without network access, keys, or RPC endpoints.
+
+## Documentation
 
 - [CLI and policy format](docs/CLI_GUIDE.md)
 - [Architecture](docs/architecture.md)
-- [Evidence](docs/EVIDENCE.md)
+- [Verification evidence](docs/EVIDENCE.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [External validation research](docs/EXTERNAL_VALIDATION.md)
+- [Engineering review & alternatives](docs/REVIEW.md)
 - [Contributing](CONTRIBUTING.md)
 
 Licensed under either [Apache 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT).

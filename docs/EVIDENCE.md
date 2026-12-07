@@ -1,48 +1,49 @@
 # Verification evidence
 
-The reviewed commit is `a6a00c8f24d19c2550fc56cea602e7bd73f7e0cc` in `mxrtins04/soroban-authscope`.
+## Current local verification (working tree on top of `ded8d28c0d031ca4d5d0701675a24ac2c47bf07b`)
 
-## Local verification
-
-On December 7, 2026, the local reviewer script ran on Linux x86-64 with Rust and Cargo 1.95.0 (`CARGO_NET_OFFLINE=true`):
+On December 7, 2026, the upgraded local reviewer script ran offline on Linux x86-64 with `rustc 1.95.0` and `cargo 1.95.0`:
 
 ```bash
 CARGO_NET_OFFLINE=true ./scripts/verify-all.sh
-CARGO_NET_OFFLINE=true cargo test --locked --all-features --all-targets
 ```
 
-| Command | Observed result |
+| Check | Observed result |
 | --- | --- |
-| `CARGO_NET_OFFLINE=true ./scripts/verify-all.sh` | Exit 0. Formatting (`cargo fmt --all -- --check`) and locked Clippy (`-D warnings`) passed. Locked all-target tests passed 44 tests across 11 test targets (zero failed/ignored, zero doctests). Checked flagship `inspect` (`decoded`), `router-swap` (`policy_pass`, exit 0), Testnet RPC `xlm-sac-transfer` (`policy_pass`, exit 0), and `wrong-recipient` (`policy_fail`, exit 2). |
-| `CARGO_NET_OFFLINE=true cargo test --locked --all-features --all-targets` | Exit 0. 46 passed (including the gated `legacy-mock-demo` tests), zero failed or ignored. |
-| `cargo run --locked -- inspect examples/flagship/router-swap.xdr.b64` | Exit 0, `decoded`. Emits `entry_xdr_sha256` and round-tripped `entry_xdr_base64`. |
-| `cargo run --locked -- check examples/flagship/router-swap.xdr.b64 --policy examples/flagship/policy.json` | Exit 0, `policy_pass`, empty findings, `entry_xdr_sha256` bound to canonical XDR bytes. |
-| `cargo run --locked -- check examples/flagship/wrong-recipient.xdr.b64 --policy examples/flagship/policy.json` | Exit 2, `policy_fail`. Argument 1 differs at `route` (`[]`), `pool` (`[0]`), and `transfer` (`[0, 0]`). |
-| `cargo run --locked -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 --policy examples/testnet-rpc/policy.json` | Exit 0, `policy_pass`. Evaluates a real Stellar Testnet RPC `simulateTransaction` entry (Protocol 30, ledger `6125487`, Native XLM SAC `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`) against a 1 XLM (`10000000` stroops) `arg_bounds` spend cap. |
+| `cargo fmt --all -- --check` | Exit 0. |
+| `cargo clippy --locked --all-targets -- -D warnings` | Exit 0. |
+| `cargo test --locked --all-targets` | Exit 0. **53 passed**, 0 failed, 0 ignored across 13 integration test targets (`auth_verification`, `cli_e2e`, `delegates_and_bounds`, `e2e_cli`, `envelope`, `host_capture` [gated], `negative_control`, `policy_adversarial`, `signing_boundary`, `stellar_asset`, `testnet_rpc_fixture`, `xdr_decoder`, `xdr_policy`). |
+| `cargo test --locked --doc` | Exit 0 (0 doctests). |
+| `cargo test --locked --all-features --all-targets` | Exit 0. **55 passed**, 0 failed, 0 ignored (includes gated `legacy-mock-demo` tests). |
+| `cargo run --locked --quiet --example signing_gate` | Exit 0. Approves flagship entry (`entry_xdr_sha256=78d538e6b63ad16822433d94d1f805021f22f7b77105efefc99e8ce7311bd8dd`), verifies exact canonical bytes, and blocks swapped `wrong-recipient` entry with `DigestMismatch`. |
+| `inspect` / `check` `examples/flagship/router-swap.xdr.b64` | Exit 0 (`decoded` / `policy_pass`, empty findings). |
+| `check` `examples/flagship/wrong-recipient.xdr.b64` | Exit 2 (`policy_fail`, argument 1 mismatch at `[]`, `[0]`, `[0, 0]`). |
+| `check` `examples/testnet-rpc/xlm-sac-transfer.xdr.b64` | Exit 0 (`policy_pass` against 1 XLM `arg_bounds` cap). |
+| `inspect-tx` / `check-tx` `examples/flagship/router-swap-tx.xdr.b64` | Exit 0 (`decoded` / `policy_pass`, `tx_v1`, `envelope_xdr_sha256=f1681152f7a4843485731b851d620eae6221d80ec55763baa520d08ee5b51026`). |
+| `check-tx` `examples/flagship/smuggled-payment-tx.xdr.b64` | Exit 2 (`unexpected_non_soroban_operations`, `non_soroban_operation_indices=[1]`). |
+| `printf '!!!' \| check - --policy examples/flagship/policy.json` | Exit 1 (`invalid_or_unsupported_xdr`). |
 
-All JSON reports marked both verification fields `not_checked`. The run produced no `test_snapshots` directory.
+All JSON reports marked `credential_verification` and `runtime_authorization` as `not_checked`. No `test_snapshots` directory was created.
 
-SHA-256 digest of the tracked verification inputs:
+### Fixture file SHA-256 checksums
 
 ```text
-1b3b46fb48e6c8b0ce5d221ac63c1d605f11643cee722294f997361f878336e7
-```
-
-Reproduce the digest from the repository root:
-
-```bash
-git ls-files -z -- Cargo.toml Cargo.lock rust-toolchain.toml \
-    .github/workflows/ci.yml src tests examples scripts/verify-all.sh |
-    sort -z | xargs -0 sha256sum | sha256sum
+5173ed42024229e3b737d0799d74493779588b6d326f927f385dcf3acb64e0fe  examples/flagship/router-swap.xdr.b64
+f7d5e1debf88b4083e5c6f5d47a9dcbf002107c002c0eb235be11d543f70b258  examples/flagship/wrong-recipient.xdr.b64
+a6ecd55eabe3b7ee3e69c87ea643af3056743c433bcda4ecbb42402303d6ee73  examples/flagship/router-swap-tx.xdr.b64
+2f48189f842e26418d0e9342df0d108974c0be630c40427a84d8d1a18a53879c  examples/flagship/smuggled-payment-tx.xdr.b64
+8b3de4aa53bd105dfb050d6a4d05258b782474d2f773ac372fe7d85fe3d1c29c  examples/testnet-rpc/xlm-sac-transfer.xdr.b64
 ```
 
 ## Live Testnet RPC provenance
 
 `examples/testnet-rpc/xlm-sac-transfer.xdr.b64` was captured on December 7, 2026 from `https://soroban-testnet.stellar.org` (`30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d`, `stellar-core 30.0.0`, Protocol 30, `latestLedger: 6125487`) simulating a 1 XLM (`10000000` stroops) `transfer` against the official Testnet Native XLM Stellar Asset Contract (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`). See [examples/testnet-rpc/PROVENANCE.md](../examples/testnet-rpc/PROVENANCE.md).
 
-## Hosted CI
+## Historical verification & Hosted CI
 
-Prior baseline CI passed on December 2, 2026 at `9ffec6de79ca91ef47296f8a8803a51bbcb5432e` ([GitHub Actions run 46804557153](https://github.com/mxrtins04/soroban-authscope/actions/runs/46804557153)). Commit `a6a00c8f24d19c2550fc56cea602e7bd73f7e0cc` has been pushed to `main` to trigger the [verify workflow](../.github/workflows/ci.yml) on Ubuntu 24.04.
+- **Baseline hosted CI (`9ffec6de79ca91ef47296f8a8803a51bbcb5432e`, Dec 2, 2026):** Passed on Ubuntu 24.04 ([GitHub Actions run 46804557153](https://github.com/mxrtins04/soroban-authscope/actions/runs/46804557153), 40 passing tests on standalone-entry suite).
+- **Prior pushed revision (`a6a00c8f24d19c2550fc56cea602e7bd73f7e0cc`, Dec 7, 2026):** Local offline verification passed 44 default / 46 `--all-features` tests (tracked verification input digest `1b3b46fb48e6c8b0ce5d221ac63c1d605f11643cee722294f997361f878336e7`).
+- **Current working tree (on top of `ded8d28c0d031ca4d5d0701675a24ac2c47bf07b`):** Local verification only; hosted CI has **not** run on these uncommitted changes yet.
 
 ## What the checks establish
 

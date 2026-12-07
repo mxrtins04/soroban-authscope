@@ -4,13 +4,14 @@ Use Bash, Git, a native Rust build toolchain, and Rust 1.95.0 with `rustfmt` and
 
 For policy changes, include an authorization entry that is accepted and a nearby entry that fails for the intended rule. Assert the path and exit status. For changes to protocol handling, keep the source of each fixture and prove the encoded data survives inspection without changing variant or value.
 
-## Bounded contributor work
+## Future engineering areas
 
-| Task | Reason and acceptance check |
+| Area | Scope and acceptance expectation |
 | --- | --- |
-| Check an envelope's complete authorization set | Integrators currently extract entries themselves. Support one documented envelope shape and identify each entry by operation and entry index. Test fee-bump and unsupported operation handling before claiming either form. |
-| Bind the result to the input bytes | Help signing callers detect a swapped entry between checking and signing. Specify which bytes are hashed and prove equivalent base64 formatting and byte mutations behave as documented. |
-| Add a simulation-derived fixture | Validate ingestion against an independent Stellar RPC producer. Retain the exact entry, producer version, and an offline test with a nearby policy failure. |
-| Extend coverage for delegate entries | Give wallets a way to pin a declared delegate tree without implying signature verification. Test delegate reordering, missing delegates, substitutions, and a re-encoded fixture. |
-| Add a bounded numeric policy operator | Let spend policies express a limit rather than an exact amount. Define accepted `ScVal` tags and test the inclusive boundary, mixed-width rejection, and overflow behavior. |
-| Fuzz the untrusted input paths | Exercise nested `ScVal`, malformed union tags, lengths, and policy JSON. Seed from the current positive and negative XDR fixtures, document an offline reproducible invocation after setup, and turn any finding into a regression. |
+| **Per-operation / multi-policy envelope rules** | Extend `check-tx` so multi-operation or multi-signer envelopes can match distinct policies by `(operation_index, entry_index)` or signer address rather than applying one uniform policy to every entry. |
+| **Additional typed `ScVal` constraints** | Support structured constraints on `ScVal::Vec`, `ScVal::Map`, `ScVal::Bytes` prefix/length, and `Option` values without relaxing strict tag matching. |
+| **Protocol / XDR compatibility upgrades** | Track upcoming Stellar protocol releases (`stellar-xdr` / `soroban-sdk`), adding live Testnet RPC simulation fixtures covering multi-hop DeFi calls and CAP-71 delegated entries. |
+| **TypeScript / WASM & Go integration adapters** | Expose `SigningGate` and `Policy::evaluate` via a minimal `wasm32` package or FFI/CLI adapter for TypeScript wallets (`stellar/smart-account-kit`) and Go relayers. |
+| **Relayer & wallet reference examples** | Add a self-contained reference integration showing how a fee-bump relayer or agent wallet verifies `envelope_xdr_sha256` at the signing boundary. |
+| **Continuous fuzzing (`cargo-fuzz`)** | Add dedicated `libFuzzer` targets for `decode_entry_base64`, `decode_envelope_base64`, and `Policy::from_json` seeded with the committed flagship and Testnet RPC fixtures. |
+| **Structured diagnostic & CI report improvements** | Add deterministic diff-friendly human summaries alongside the versioned JSON schema without weakening fail-closed exit codes. |

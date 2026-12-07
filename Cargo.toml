@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.95"
 authors = ["mxr <olatunbosunmartins14@gmail.com>"]
-description = "Offline inspection and policy checks for Soroban authorization entries"
+description = "Pre-signing policy gate for Soroban wallets and relayers: evaluates authorization XDR against declarative rules with canonical SHA-256 byte binding"
 license = "Apache-2.0 OR MIT"
 
 [features]
