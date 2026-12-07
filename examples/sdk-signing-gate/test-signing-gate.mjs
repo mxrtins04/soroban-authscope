@@ -267,3 +267,96 @@ test("envelope signing gate blocks mutated parent envelope and missing/wrong ent
   );
   assert.equal(signCallCount, 0);
 });
+
+test("multi-entry TxFeeBump treasury scenario signs valid slot (1,0) and blocks over-cap & mutated fee-bump", async () => {
+  const keypair = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 0x42));
+  const treasuryPolicy = join(REPO_ROOT, "examples/multi-entry-treasury/policy.json");
+  const validFeeBump = decodeEnvelopeBase64(
+    readFileSync(
+      join(REPO_ROOT, "examples/multi-entry-treasury/valid-feebump-tx.xdr.b64"),
+      "utf8",
+    ),
+  );
+  const overcapFeeBump = decodeEnvelopeBase64(
+    readFileSync(
+      join(REPO_ROOT, "examples/multi-entry-treasury/overcap-op1-feebump-tx.xdr.b64"),
+      "utf8",
+    ),
+  );
+
+  let signCallCount = 0;
+  const instrumentedAuthorizeEntry = async (...args) => {
+    signCallCount += 1;
+    return authorizeEntry(...args);
+  };
+
+  // 1. Valid TxFeeBump slot (op=1, entry=0) passes and is signed by @stellar/stellar-sdk authorizeEntry
+  const signed = await gateAndSignEnvelopeEntry({
+    binaryPath: BINARY,
+    envelope: validFeeBump,
+    operationIndex: 1,
+    entryIndex: 0,
+    policyPath: treasuryPolicy,
+    signerKeypair: keypair,
+    validUntilLedgerSeq: 200_000,
+    networkPassphrase: Networks.TESTNET,
+    sdkSigner: instrumentedAuthorizeEntry,
+  });
+  assert.equal(signCallCount, 1);
+  assert.equal(signed.signedEntry.credentials.addressV2.signature.type, "scvVec");
+
+  // 2. Over-cap TxFeeBump fails policy BEFORE authorizeEntry (signCallCount stays 1)
+  await assert.rejects(
+    () =>
+      gateAndSignEnvelopeEntry({
+        binaryPath: BINARY,
+        envelope: overcapFeeBump,
+        operationIndex: 1,
+        entryIndex: 0,
+        policyPath: treasuryPolicy,
+        signerKeypair: keypair,
+        validUntilLedgerSeq: 200_000,
+        networkPassphrase: Networks.TESTNET,
+        sdkSigner: instrumentedAuthorizeEntry,
+      }),
+    (err) => err.code === "ENVELOPE_REJECTED" && err.exitCode === 2,
+  );
+  assert.equal(signCallCount, 1);
+
+  // 3. Mutated fee-bump (swapping valid with overcap after check) fails with ENVELOPE_DIGEST_MISMATCH
+  await assert.rejects(
+    () =>
+      gateAndSignEnvelopeEntry({
+        binaryPath: BINARY,
+        envelope: validFeeBump,
+        candidateEnvelope: overcapFeeBump,
+        operationIndex: 1,
+        entryIndex: 0,
+        policyPath: treasuryPolicy,
+        signerKeypair: keypair,
+        validUntilLedgerSeq: 200_000,
+        networkPassphrase: Networks.TESTNET,
+        sdkSigner: instrumentedAuthorizeEntry,
+      }),
+    (err) => err.code === "ENVELOPE_DIGEST_MISMATCH",
+  );
+  assert.equal(signCallCount, 1);
+
+  // 4. Non-existent slot (op=1, entry=1) fails closed with MISSING_BOUND_ENTRY
+  await assert.rejects(
+    () =>
+      gateAndSignEnvelopeEntry({
+        binaryPath: BINARY,
+        envelope: validFeeBump,
+        operationIndex: 1,
+        entryIndex: 1,
+        policyPath: treasuryPolicy,
+        signerKeypair: keypair,
+        validUntilLedgerSeq: 200_000,
+        networkPassphrase: Networks.TESTNET,
+        sdkSigner: instrumentedAuthorizeEntry,
+      }),
+    (err) => err.code === "MISSING_BOUND_ENTRY",
+  );
+  assert.equal(signCallCount, 1);
+});

@@ -59,6 +59,19 @@ if [[ "$code" -ne 2 ]]; then
     exit 1
 fi
 
+# Multi-entry TxFeeBump treasury scenario (2 ops, 3 entries): pass exit 0, over-cap at (1,0) exit 2
+cargo run --locked --quiet -- inspect-tx examples/multi-entry-treasury/valid-feebump-tx.xdr.b64
+cargo run --locked --quiet -- check-tx examples/multi-entry-treasury/valid-feebump-tx.xdr.b64 \
+    --policy examples/multi-entry-treasury/policy.json
+
+code=0
+cargo run --locked --quiet -- check-tx examples/multi-entry-treasury/overcap-op1-feebump-tx.xdr.b64 \
+    --policy examples/multi-entry-treasury/policy.json || code=$?
+if [[ "$code" -ne 2 ]]; then
+    printf 'Expected policy rejection (exit 2) for over-cap TxFeeBump, got %s\n' "$code" >&2
+    exit 1
+fi
+
 # Malformed XDR must fail closed with exit 1
 code=0
 printf '!!!' | cargo run --locked --quiet -- check - \

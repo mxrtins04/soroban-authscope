@@ -97,7 +97,11 @@ export async function gateAndSignEntry({
     throw err;
   }
 
-  const candidateDigest = canonicalXdrSha256(candidateForSigning);
+  // Snapshot canonical bytes once, verify SHA-256 against the AuthScope decision, and
+  // reconstruct an isolated XDR instance from those exact verified bytes so caller-side
+  // shared-reference mutation cannot alter the object passed into `sdkSigner`.
+  const verifiedBytes = Buffer.from(candidateForSigning.toXDR());
+  const candidateDigest = createHash("sha256").update(verifiedBytes).digest("hex");
   if (candidateDigest !== report.entry_xdr_sha256) {
     const err = new Error(
       `Signing-boundary digest mismatch: checked=${report.entry_xdr_sha256} candidate=${candidateDigest}`,
@@ -108,8 +112,9 @@ export async function gateAndSignEntry({
     throw err;
   }
 
+  const isolatedCandidate = xdr.SorobanAuthorizationEntry.fromXDR(verifiedBytes);
   const signedEntry = await sdkSigner(
-    candidateForSigning,
+    isolatedCandidate,
     signerKeypair,
     validUntilLedgerSeq,
     networkPassphrase,
@@ -157,7 +162,13 @@ export async function gateAndSignEnvelopeEntry({
     throw err;
   }
 
-  const candidateEnvelopeDigest = canonicalXdrSha256(candidateEnvelope);
+  // Snapshot canonical envelope bytes once, verify against `envelope_xdr_sha256`, and
+  // extract the target slot from a freshly decoded isolated envelope so caller-side
+  // mutation of `candidateEnvelope` cannot affect the object handed to `sdkSigner`.
+  const verifiedEnvelopeBytes = Buffer.from(candidateEnvelope.toXDR());
+  const candidateEnvelopeDigest = createHash("sha256")
+    .update(verifiedEnvelopeBytes)
+    .digest("hex");
   if (candidateEnvelopeDigest !== report.envelope.envelope_xdr_sha256) {
     const err = new Error(
       `Envelope digest mismatch: checked=${report.envelope.envelope_xdr_sha256} candidate=${candidateEnvelopeDigest}`,
@@ -178,10 +189,11 @@ export async function gateAndSignEnvelopeEntry({
     throw err;
   }
 
+  const isolatedEnvelope = xdr.TransactionEnvelope.fromXDR(verifiedEnvelopeBytes);
   const innerTx =
-    candidateEnvelope.type === "envelopeTypeTxFeeBump"
-      ? candidateEnvelope.feeBump.tx.innerTx.v1.tx
-      : candidateEnvelope.v1.tx;
+    isolatedEnvelope.type === "envelopeTypeTxFeeBump"
+      ? isolatedEnvelope.feeBump.tx.innerTx.v1.tx
+      : isolatedEnvelope.v1.tx;
   const op = innerTx.operations[operationIndex];
   const candidateEntry = op?.body?.invokeHostFunctionOp?.auth?.[entryIndex];
   if (!candidateEntry) {
@@ -192,7 +204,8 @@ export async function gateAndSignEnvelopeEntry({
     throw err;
   }
 
-  const entryDigest = canonicalXdrSha256(candidateEntry);
+  const verifiedEntryBytes = Buffer.from(candidateEntry.toXDR());
+  const entryDigest = createHash("sha256").update(verifiedEntryBytes).digest("hex");
   if (entryDigest !== slot.entry_xdr_sha256) {
     const err = new Error(
       `Slot entry digest mismatch at (op=${operationIndex}, entry=${entryIndex})`,
@@ -201,8 +214,9 @@ export async function gateAndSignEnvelopeEntry({
     throw err;
   }
 
+  const isolatedEntry = xdr.SorobanAuthorizationEntry.fromXDR(verifiedEntryBytes);
   const signedEntry = await sdkSigner(
-    candidateEntry,
+    isolatedEntry,
     signerKeypair,
     validUntilLedgerSeq,
     networkPassphrase,

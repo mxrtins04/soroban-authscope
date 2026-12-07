@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {
+      "id": "treasury_signer",
+      "condition": {
+        "type": "credential",
+        "kind": "address_v2",
+        "address": "GAQVF6GRTN4R2JCFGJBOCXZOVNWLPT72PNVF5UYAS6LA4BUYQHNRET46"
+      }
+    },
+    {
+      "id": "allowed_contracts",
+      "condition": {
+        "type": "allow_contracts",
+        "contracts": [
+          "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+          "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+          "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3"
+        ]
+      }
+    },
+    {
+      "id": "allowed_functions",
+      "condition": {
+        "type": "allow_functions",
+        "calls": [
+          {
+            "contract": "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526",
+            "function": "execute_payout"
+          },
+          {
+            "contract": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",
+            "function": "collect_fee"
+          },
+          {
+            "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+            "function": "transfer"
+          }
+        ]
+      }
+    },
+    {
+      "id": "deny_mint_and_clawback",
+      "condition": {
+        "type": "deny_functions",
+        "calls": [
+          {
+            "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+            "function": "mint"
+          },
+          {
+            "contract": "CABQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGAYDAMBQGCK3",
+            "function": "clawback"
+          }
+        ]
+      }
+    },
+    {
+      "id": "max_nesting",
+      "condition": {
+        "type": "max_depth",
+        "depth": 1
+      }
+    },
+    {
+      "id": "root_amount_cap_500_usdc",
+      "condition": {
+        "type": "arg_bounds",
+        "path": [],
+        "arg_index": 1,
+        "value_type": "i128",
+        "min": "1",
+        "max": "5000000000"
+      }
+    }
+  ]
+}
