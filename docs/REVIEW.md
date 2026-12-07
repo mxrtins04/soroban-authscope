@@ -1,5 +1,7 @@
 # Engineering review
 
+> **Historical note:** The baseline audit below records the pre-hardening state at `822f4d0cac870d629a72d8299225c3e03fe435bf` and the initial standalone-entry revision `9ffec6de79ca91ef47296f8a8803a51bbcb5432e`. Subsequent revisions added `inspect-tx` / `check-tx` (`Tx` v1 and `TxFeeBump`), canonical XDR SHA-256 digest binding (`SigningGate`), opt-in CAP-71 `address_with_delegates`, `arg_bounds`, a live Stellar Testnet RPC XLM SAC fixture, Protocol 30 CAP-0084 fail-closed tests, and the `@stellar/stellar-sdk@17.5.0` `authorizeEntry` signing harness. See [EVIDENCE.md](EVIDENCE.md) and [EXTERNAL_VALIDATION.md](EXTERNAL_VALIDATION.md) for current verification.
+
 ## Baseline
 
 The review started on `main` at `822f4d0cac870d629a72d8299225c3e03fe435bf`, tracking `mxrtins04/soroban-authscope`. The tracked and untracked source tree was clean. The lockfile, build artifacts, and planning notes were ignored. There were no applicable `AGENTS.md` files and no tracked GitHub Actions workflow. The source, tests, scripts, docs, and local notes were read before editing. Baseline Cargo tests passed with the existing dependency cache. Formatting failed. The SDK tests created snapshots in the repository.

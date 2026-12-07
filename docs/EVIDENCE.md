@@ -1,8 +1,8 @@
 # Verification evidence
 
-## Current local verification (working tree on top of `ded8d28c0d031ca4d5d0701675a24ac2c47bf07b`)
+## Current local verification (working tree on top of `ac3887d79c0fe61c43e6cca6fa38d09dec52a261`)
 
-On December 7, 2026, the upgraded local reviewer script ran offline on Linux x86-64 with `rustc 1.95.0` and `cargo 1.95.0`:
+On December 7, 2026, the full local reviewer script ran offline on Linux x86-64 with `rustc 1.95.0`, `cargo 1.95.0`, `node v22.23.5`, and `@stellar/stellar-sdk@17.5.0`:
 
 ```bash
 CARGO_NET_OFFLINE=true ./scripts/verify-all.sh
@@ -12,9 +12,9 @@ CARGO_NET_OFFLINE=true ./scripts/verify-all.sh
 | --- | --- |
 | `cargo fmt --all -- --check` | Exit 0. |
 | `cargo clippy --locked --all-targets -- -D warnings` | Exit 0. |
-| `cargo test --locked --all-targets` | Exit 0. **53 passed**, 0 failed, 0 ignored across 13 integration test targets (`auth_verification`, `cli_e2e`, `delegates_and_bounds`, `e2e_cli`, `envelope`, `host_capture` [gated], `negative_control`, `policy_adversarial`, `signing_boundary`, `stellar_asset`, `testnet_rpc_fixture`, `xdr_decoder`, `xdr_policy`). |
+| `cargo test --locked --all-targets` | Exit 0. **56 passed**, 0 failed, 0 ignored across 15 test targets (including `protocol_compat_test`, `relayer_signer_adapter_test`, `signing_boundary_test`, `policy_adversarial_test`, `envelope_test`, `delegates_and_bounds_test`, `testnet_rpc_fixture_test`, `stellar_asset_test`). |
 | `cargo test --locked --doc` | Exit 0 (0 doctests). |
-| `cargo test --locked --all-features --all-targets` | Exit 0. **55 passed**, 0 failed, 0 ignored (includes gated `legacy-mock-demo` tests). |
+| `cargo test --locked --all-features --all-targets` | Exit 0. **58 passed**, 0 failed, 0 ignored (includes gated `legacy-mock-demo` tests). |
 | `cargo run --locked --quiet --example signing_gate` | Exit 0. Approves flagship entry (`entry_xdr_sha256=78d538e6b63ad16822433d94d1f805021f22f7b77105efefc99e8ce7311bd8dd`), verifies exact canonical bytes, and blocks swapped `wrong-recipient` entry with `DigestMismatch`. |
 | `inspect` / `check` `examples/flagship/router-swap.xdr.b64` | Exit 0 (`decoded` / `policy_pass`, empty findings). |
 | `check` `examples/flagship/wrong-recipient.xdr.b64` | Exit 2 (`policy_fail`, argument 1 mismatch at `[]`, `[0]`, `[0, 0]`). |
@@ -22,6 +22,8 @@ CARGO_NET_OFFLINE=true ./scripts/verify-all.sh
 | `inspect-tx` / `check-tx` `examples/flagship/router-swap-tx.xdr.b64` | Exit 0 (`decoded` / `policy_pass`, `tx_v1`, `envelope_xdr_sha256=f1681152f7a4843485731b851d620eae6221d80ec55763baa520d08ee5b51026`). |
 | `check-tx` `examples/flagship/smuggled-payment-tx.xdr.b64` | Exit 2 (`unexpected_non_soroban_operations`, `non_soroban_operation_indices=[1]`). |
 | `printf '!!!' \| check - --policy examples/flagship/policy.json` | Exit 1 (`invalid_or_unsupported_xdr`). |
+| `npm --prefix examples/sdk-signing-gate test` | Exit 0. **3 passed, 0 failed**: real `@stellar/stellar-sdk@17.5.0` `authorizeEntry()` invoked (`signCallCount === 1`) on valid entry producing `scvVec` Ed25519 signature; blocked (`signCallCount === 0`) on changed recipient, swapped entry (`DIGEST_MISMATCH`), altered invocation tree, `+1 stroop` over-cap Testnet XLM SAC entry, `CreateContractV2HostFn`, mutated parent envelope (`ENVELOPE_DIGEST_MISMATCH`), and missing `(op, entry)` slot. |
+| `npm --prefix examples/sdk-signing-gate run demo` | Exit 0 (`[PASS]` + `[BLOCKED] DIGEST_MISMATCH`). |
 
 All JSON reports marked `credential_verification` and `runtime_authorization` as `not_checked`. No `test_snapshots` directory was created.
 
@@ -41,27 +43,18 @@ a6ecd55eabe3b7ee3e69c87ea643af3056743c433bcda4ecbb42402303d6ee73  examples/flags
 
 ## Historical verification & Hosted CI
 
-- **Baseline hosted CI (`9ffec6de79ca91ef47296f8a8803a51bbcb5432e`, Dec 2, 2026):** Passed on Ubuntu 24.04 ([GitHub Actions run 46804557153](https://github.com/mxrtins04/soroban-authscope/actions/runs/46804557153), 40 passing tests on standalone-entry suite).
+- **Baseline hosted CI (`9ffec6de79ca91ef47296f8a8803a51bbcb5432e`, Dec 2, 2026):** Passed on Ubuntu 24.04 ([GitHub Actions run 46804557153](https://github.com/mxrtins04/soroban-authscope/actions/runs/46804557153), 40 passing tests on the earlier standalone-entry suite).
 - **Prior pushed revision (`a6a00c8f24d19c2550fc56cea602e7bd73f7e0cc`, Dec 7, 2026):** Local offline verification passed 44 default / 46 `--all-features` tests (tracked verification input digest `1b3b46fb48e6c8b0ce5d221ac63c1d605f11643cee722294f997361f878336e7`).
-- **Current working tree (on top of `ded8d28c0d031ca4d5d0701675a24ac2c47bf07b`):** Local verification only; hosted CI has **not** run on these uncommitted changes yet.
+- **Prior pushed revision (`ac3887d79c0fe61c43e6cca6fa38d09dec52a261`, Dec 7, 2026):** Local offline verification passed 53 default / 55 `--all-features` tests.
+- **Current working tree (on top of `ac3887d79c0fe61c43e6cca6fa38d09dec52a261`):** Local verification only; hosted CI has **not** run on these uncommitted changes yet.
 
 ## What the checks establish
 
 | Check | Evidence and scope |
 | --- | --- |
-| Structural inspection | `decoded` means the pinned Stellar XDR reader parsed the supplied bytes as one typed authorization entry within its limits. Inspection outputs the typed entry and its re-encoded base64 XDR. Round-trip tests cover sampled nested values, integer widths, non-UTF-8 bytes, and address credential arms. |
-| Policy evaluation | `policy_pass` means every configured rule held for the entry. `policy_fail` means at least one rule failed. The wrong-recipient fixture changes only the recipient at each of the three calls. Updating the expected recipient in the policy reverses both decisions in the tests. |
-| Cryptographic credentials | AuthScope performs no signature or cryptographic credential verification and does not invoke `__check_auth`. The flagship fixtures have void signatures. Comparing the declared credential kind and address checks fields in the entry. |
-| Runtime authorization | The offline result establishes no runtime authorization, transaction validity, or completeness of the transaction's authorization set. The JSON fields `credential_verification` and `runtime_authorization` are both `not_checked`. |
-
-## Stellar host validation
-
-The native Stellar software development kit (SDK) test supplies the source account to the host and installs the decoded entry with `Env::set_auths`. The built-in Stellar Asset Contract rejects a transfer to a different recipient, emits an authorization diagnostic, and leaves that recipient's balance at zero.
-
-The original recipient receives 50 with the original entry. The other recipient receives 50 when the host is given an entry matching that recipient. AuthScope rejects that altered entry under the original policy. The test exercises host authorization matching for the built-in contract with a supplied source account. Production signature verification, live network execution, and execution of the synthetic Router → Pool → Token tree remain unverified.
-
-The separate `host-capture` demo records fixed router and vault requests under `mock_all_auths()`. Its legacy trace omits arguments and credentials.
-
-## Known limitations
-
-The CLI takes a single standalone base64 entry. Transaction envelopes and full RPC simulation responses require entry extraction. Policy evaluation rejects contract creation, delegated credentials, credential addresses other than account or contract, non-contract invocation targets, and unsupported function symbols. The pinned XDR schema, byte budget, and reader depth bound inspection. There is no live RPC, deployed integration, or external adoption evidence. See [Known limitations](KNOWN_LIMITATIONS.md) for details.
+| Structural inspection (`inspect`, `inspect-tx`) | `decoded` means `stellar-xdr 28.0.0` parsed the supplied bytes within resource limits (`256 KiB`, depth `64`) and emitted canonical XDR plus SHA-256 digests (`entry_xdr_sha256` / `envelope_xdr_sha256`). |
+| Policy evaluation (`check`, `check-tx`) | `policy_pass` (exit `0`) means every configured rule held across the entry or extracted `TransactionEnvelope` auth set (`Tx` v1 / `TxFeeBump`); `policy_fail` (exit `2`) identifies failing rules by ID and invocation path; unsupported/malformed inputs exit `1`. |
+| Signing-boundary integration (`examples/sdk-signing-gate`) | Proves `@stellar/stellar-sdk@17.5.0` `authorizeEntry()` runs only after `policy_pass` and exact canonical XDR SHA-256 verification, and is called 0 times on all tested failure/swap/mutation paths. |
+| Protocol 30 compatibility (`tests/protocol_compat_test.rs`) | Proves `stellar-xdr 28.0.0` explicitly constrains the supported subset: CAP-71 `AddressV2` / `AddressWithDelegates` work; `MuxedAccount` / `ClaimableBalance` / `LiquidityPool` fail closed in policy; Protocol 30 CAP-0084 `SC_ADDRESS_TYPE_MUXED_CONTRACT` fails closed at decode time. |
+| Native Stellar host validation (`tests/stellar_asset_test.rs`) | Exercises the `soroban-sdk 29.0.1` host's built-in Stellar Asset Contract with `Env::set_auths` independently of offline policy evaluation. |
+| Cryptographic & runtime non-claims | AuthScope performs no signature verification and establishes no Soroban runtime authorization; `credential_verification` and `runtime_authorization` are always `not_checked`. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). |

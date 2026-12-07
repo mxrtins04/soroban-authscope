@@ -42,8 +42,9 @@ cargo run --locked -- check-tx examples/flagship/smuggled-payment-tx.xdr.b64 --p
 # 3. Real Stellar Testnet RPC simulation fixture (Protocol 30 Native XLM SAC transfer, 1 XLM cap)
 cargo run --locked -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 --policy examples/testnet-rpc/policy.json
 
-# 4. Exact-byte signing-boundary binding example
+# 4. Exact-byte signing-boundary binding example (Rust + real @stellar/stellar-sdk authorizeEntry harness)
 cargo run --locked --example signing_gate
+npm --prefix examples/sdk-signing-gate test && npm --prefix examples/sdk-signing-gate run demo
 ```
 
 Run the complete local verification suite (same commands as CI):
