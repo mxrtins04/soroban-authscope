@@ -1,12 +1,11 @@
 //! Protocol 28–30 XDR compatibility and fail-closed boundary tests.
 //!
-//! AuthScope pins `stellar-xdr 28.0.0` (matching `soroban-sdk 29.0.1`). These tests prove:
+//! AuthScope pins `stellar-xdr 30.0.0` (matching `soroban-sdk 30.x`). These tests prove:
 //! 1. Protocol 27–30 CAP-71 `AddressV2` and `AddressWithDelegates` decode and evaluate accurately.
 //! 2. Non-account/non-contract `ScAddress` variants (`MuxedAccount`, `ClaimableBalance`,
 //!    `LiquidityPool`) decode for inspection and fail closed under policy evaluation.
-//! 3. Protocol 30 CAP-0084 `SC_ADDRESS_TYPE_MUXED_CONTRACT` (discriminant 5) wire bytes fail
-//!    closed at decode time under the pinned `stellar-xdr 28.0.0` subset and can never produce
-//!    `policy_pass`.
+//! 3. Protocol 30 CAP-0084 `SC_ADDRESS_TYPE_MUXED_CONTRACT` (discriminant 5) wire bytes decode
+//!    and fail closed under policy evaluation unless a `muxed_contracts` rule opts in.
 
 use serde_json::json;
 use soroban_authscope::{policy::Policy, XdrAuthDecoder};
@@ -88,30 +87,23 @@ fn non_account_non_contract_sc_address_variants_fail_closed_in_policy() {
 }
 
 #[test]
-fn protocol_30_cap0084_muxed_contract_wire_bytes_fail_closed() {
-    // Manually construct wire XDR for a SorobanAuthorizationEntry whose root invocation
-    // contains a Protocol 30 CAP-0084 SC_ADDRESS_TYPE_MUXED_CONTRACT (discriminant = 5):
-    //   SorobanCredentials::SourceAccount (u32 = 0)
-    //   SorobanAuthorizedFunction::ContractFn (u32 = 0)
-    //   InvokeContractArgs:
-    //     contract_address: ScAddress::MuxedContract (u32 = 5, 32-byte contract_id, u64 muxed_id)
-    //     function_name: ScSymbol "transfer" (len = 8, bytes "transfer")
-    //     args: VecM<ScVal> (len = 0)
-    //   sub_invocations: VecM (len = 0)
+fn protocol_30_cap0084_muxed_contract_wire_bytes_decode_and_fail_closed_in_policy() {
+    // SorobanAuthorizationEntry whose root invocation targets SC_ADDRESS_TYPE_MUXED_CONTRACT (5):
+    //   MuxedContract { id: u64, contract_id: Hash } -- the 64-bit ID precedes the contract hash.
     let mut wire = Vec::new();
     wire.extend_from_slice(&0u32.to_be_bytes()); // SourceAccount
     wire.extend_from_slice(&0u32.to_be_bytes()); // ContractFn
     wire.extend_from_slice(&5u32.to_be_bytes()); // SC_ADDRESS_TYPE_MUXED_CONTRACT (CAP-0084)
-    wire.extend_from_slice(&[0xAB; 32]); // 32-byte contract hash
     wire.extend_from_slice(&999u64.to_be_bytes()); // 64-bit muxed ID
+    wire.extend_from_slice(&[0xAB; 32]); // 32-byte contract hash
     wire.extend_from_slice(&8u32.to_be_bytes()); // symbol length
-    wire.extend_from_slice(b"transfer"); // 8 bytes (already 4-byte aligned)
+    wire.extend_from_slice(b"transfer");
     wire.extend_from_slice(&0u32.to_be_bytes()); // 0 args
     wire.extend_from_slice(&0u32.to_be_bytes()); // 0 sub_invocations
 
-    let b64 = base64_encode(&wire);
-    let err = XdrAuthDecoder::decode_entry_base64(&b64).unwrap_err();
-    assert_eq!(err.status(), "invalid_or_unsupported_xdr");
+    let decoded = XdrAuthDecoder::decode_entry_base64(&base64_encode(&wire)).unwrap();
+    let err = permissive_depth_policy().evaluate(&decoded).unwrap_err();
+    assert!(err.reason.contains("muxed contract target"));
 }
 
 fn base64_encode(bytes: &[u8]) -> String {

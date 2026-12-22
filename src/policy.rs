@@ -21,6 +21,14 @@ pub struct DelegateSpec {
     pub nested_delegates: Vec<DelegateSpec>,
 }
 
+/// CAP-0084 muxed-contract invocation target: a base contract plus its 64-bit mux ID.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct MuxedTarget {
+    pub contract: String,
+    pub id: u64,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum CredentialKind {
@@ -68,6 +76,12 @@ enum Condition {
         address: Option<String>,
         #[serde(default)]
         delegates: Option<Vec<DelegateSpec>>,
+    },
+    /// Opts in to CAP-0084 `MuxedContract` invocation targets. Without this rule every muxed
+    /// target is unsupported (fail closed); with it, only the listed `(contract, id)` pairs pass,
+    /// and the base contract is still subject to every contract/function rule.
+    MuxedContracts {
+        targets: Vec<MuxedTarget>,
     },
     MaxDepth {
         depth: usize,
@@ -258,6 +272,13 @@ fn unique<T: Ord>(values: impl IntoIterator<Item = T>) -> bool {
 }
 
 impl Policy {
+    fn muxed_targets(&self) -> Option<&[MuxedTarget]> {
+        self.0.iter().find_map(|rule| match &rule.condition {
+            Condition::MuxedContracts { targets } => Some(targets.as_slice()),
+            _ => None,
+        })
+    }
+
     pub fn from_json(json: &str) -> Result<Self, String> {
         if json.len() > crate::xdr_decoder::MAX_INPUT_BYTES {
             return Err("policy exceeds the input byte limit".into());
@@ -281,6 +302,7 @@ impl Policy {
                 Condition::AllowFunctions { .. } => "allow_functions",
                 Condition::DenyFunctions { .. } => "deny_functions",
                 Condition::Credential { .. } => "credential",
+                Condition::MuxedContracts { .. } => "muxed_contracts",
                 Condition::MaxDepth { .. } => "max_depth",
                 Condition::RequireCall { .. } => "require_call",
                 Condition::ArgBounds { .. } => "arg_bounds",
@@ -311,6 +333,11 @@ impl Policy {
                     }
                     _ => false,
                 },
+                Condition::MuxedContracts { targets } => {
+                    !targets.is_empty()
+                        && unique(targets)
+                        && targets.iter().all(|t| valid_address(&t.contract, true))
+                }
                 Condition::MaxDepth { depth } => *depth <= 64,
                 Condition::RequireCall { path, call, .. } => {
                     path.len() <= 64 && required_paths.insert(path) && valid_call(call)
@@ -402,7 +429,7 @@ impl Policy {
                         traversal.findings.push(Finding {
                             rule_id: &rule.id,
                             path: vec![],
-                            calls: vec![call_at(&entry.root_invocation, &[])?],
+                            calls: vec![call_at(&entry.root_invocation, &[], self.muxed_targets())?],
                             message: format!(
                                 "expected {expected:?} credentials with address {expected_address:?}, got {kind:?} {address:?}"
                             ),
@@ -411,7 +438,7 @@ impl Policy {
                         traversal.findings.push(Finding {
                             rule_id: &rule.id,
                             path: vec![],
-                            calls: vec![call_at(&entry.root_invocation, &[])?],
+                            calls: vec![call_at(&entry.root_invocation, &[], self.muxed_targets())?],
                             message: "declared delegate tree differs from the required delegate specification".into(),
                         });
                     }
@@ -446,7 +473,11 @@ impl Policy {
     }
 }
 
-fn call_at(invocation: &SorobanAuthorizedInvocation, path: &[usize]) -> Result<Call, Unsupported> {
+fn call_at(
+    invocation: &SorobanAuthorizedInvocation,
+    path: &[usize],
+    muxed_targets: Option<&[MuxedTarget]>,
+) -> Result<Call, Unsupported> {
     let unsupported = |reason| Unsupported {
         path: path.to_vec(),
         reason,
@@ -460,16 +491,35 @@ fn call_at(invocation: &SorobanAuthorizedInvocation, path: &[usize]) -> Result<C
             return Err(unsupported("CreateContractV2HostFn"))
         }
     };
-    if !matches!(args.contract_address, ScAddress::Contract(_)) {
-        return Err(unsupported("invocation target other than a contract"));
-    }
+    let contract = match (&args.contract_address, muxed_targets) {
+        (ScAddress::Contract(_), _) => args.contract_address.to_string(),
+        (ScAddress::MuxedContract(muxed), Some(allowed)) => {
+            let base = ScAddress::Contract(muxed.contract_id.clone()).to_string();
+            let target = MuxedTarget {
+                contract: base.clone(),
+                id: muxed.id,
+            };
+            if !allowed.contains(&target) {
+                return Err(unsupported(
+                    "muxed contract target absent from muxed_contracts",
+                ));
+            }
+            base
+        }
+        (ScAddress::MuxedContract(_), None) => {
+            return Err(unsupported(
+                "muxed contract target without muxed_contracts rule",
+            ))
+        }
+        _ => return Err(unsupported("invocation target other than a contract")),
+    };
     let symbol = args.function_name.0.as_slice();
     let function = std::str::from_utf8(symbol)
         .ok()
         .filter(|_| valid_symbol(symbol))
         .ok_or_else(|| unsupported("function symbol outside the policy identifier subset"))?;
     Ok(Call {
-        contract: args.contract_address.to_string(),
+        contract,
         function: function.into(),
     })
 }
@@ -484,7 +534,7 @@ struct Traversal<'a, 'b> {
 
 impl<'a> Traversal<'a, '_> {
     fn visit(&mut self, node: &SorobanAuthorizedInvocation) -> Result<(), Unsupported> {
-        let call = call_at(node, &self.path)?;
+        let call = call_at(node, &self.path, self.policy.muxed_targets())?;
         let SorobanAuthorizedFunction::ContractFn(data) = &node.function else {
             return Err(Unsupported {
                 path: self.path.clone(),
