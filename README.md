@@ -10,14 +10,14 @@
 - **What rules you can enforce:** Declarative schema-v1 JSON policies supporting contract and contract/function allowlists and denylists, credential kind/address and CAP-71 `address_with_delegates` tree pinning, invocation-depth caps, exact invocation-path + child-count + typed `ScVal` argument matching, and strict-width inclusive numeric bounds (`arg_bounds`).
 - **What the output establishes:** A deterministic JSON decision (`policy_pass` exit `0`, `policy_fail` exit `2`, error/unsupported exit `1`) with exact failing `rule_id` and invocation `path`, plus canonical XDR SHA-256 digests (`entry_xdr_sha256` / `envelope_xdr_sha256`) so the consuming wallet or relayer can verify the exact bytes handed to its signer.
 - **What it explicitly does NOT establish:** AuthScope does **not** replace the Stellar SDK, verify cryptographic signatures, check account thresholds/nonces/expiry, prove Soroban runtime authorization, validate transaction fees or ledger state, or establish economic safety. Both `credential_verification` and `runtime_authorization` are always `not_checked`.
-- **Protocol 30 / XDR boundary (explicitly constrained):** Decoding pins `stellar-xdr 28.0.0` (matching `soroban-sdk 29.0.1`). CAP-71 `AddressV2` and `AddressWithDelegates`, `Tx` v1, and `TxFeeBump` are supported; Protocol 30 CAP-0084 `SC_ADDRESS_TYPE_MUXED_CONTRACT` (`W...`) addresses fail closed at decode time (`invalid_or_unsupported_xdr`, exit `1`) and can never return `policy_pass`.
+- **Protocol 30 / XDR boundary (explicitly constrained):** The lockfile uses `stellar-xdr 30.0.0` and `soroban-sdk 30.1.0`. CAP-71 `AddressV2` and `AddressWithDelegates`, `Tx` v1, and `TxFeeBump` are supported. CAP-0084 muxed-contract invocation targets require an explicit `muxed_contracts` rule pinning the base contract and mux ID; unsupported credential and delegate address variants fail closed.
 
 ```text
 Upstream XDR (Entry or TxEnvelope)
         │
         ▼
   soroban-authscope check / check-tx --policy policy.json
-        │   • typed stellar-xdr 28 decoding (256 KiB / depth 64 bounds)
+        │   • typed stellar-xdr 30 decoding (256 KiB / depth 64 bounds)
         │   • fail-closed declarative policy evaluation
         │   • canonical XDR SHA-256 digest (entry_xdr_sha256 / envelope_xdr_sha256)
         ▼
@@ -47,7 +47,12 @@ cargo run --locked -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 --poli
 
 # 4. Exact-byte signing-boundary binding example (Rust + real @stellar/stellar-sdk authorizeEntry harness)
 cargo run --locked --example signing_gate
+npm --prefix examples/sdk-signing-gate ci
 npm --prefix examples/sdk-signing-gate test && npm --prefix examples/sdk-signing-gate run demo
+
+# 5. TypeScript pre-signing adapters with real SDK-backed local tests
+npm --prefix adapters ci --ignore-scripts
+npm --prefix adapters test
 ```
 
 Run the complete local verification suite (same commands as CI):
@@ -56,7 +61,7 @@ Run the complete local verification suite (same commands as CI):
 ./scripts/verify-all.sh
 ```
 
-With Rust 1.95.0 and dependencies cached (`cargo fetch --locked`), `CARGO_NET_OFFLINE=true ./scripts/verify-all.sh` runs without network access, keys, or RPC endpoints.
+With Rust 1.95.0 and dependencies installed or cached (`cargo fetch --locked`, and both npm installs above), `CARGO_NET_OFFLINE=true ./scripts/verify-all.sh` runs without network access, keys, or RPC endpoints.
 
 ## Documentation
 
@@ -65,6 +70,7 @@ With Rust 1.95.0 and dependencies cached (`cargo fetch --locked`), `CARGO_NET_OF
 - [Architecture](docs/architecture.md)
 - [Verification evidence](docs/EVIDENCE.md)
 - [Known limitations](docs/KNOWN_LIMITATIONS.md)
+- [Relayer and Smart Account Kit adapters](adapters/README.md)
 - [External validation research](docs/EXTERNAL_VALIDATION.md)
 - [External technical review brief](docs/EXTERNAL_REVIEW_BRIEF.md)
 - [Engineering review & alternatives](docs/REVIEW.md)

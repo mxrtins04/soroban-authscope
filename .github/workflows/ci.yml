@@ -17,8 +17,12 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: examples/sdk-signing-gate/package-lock.json
+          cache-dependency-path: |
+            examples/sdk-signing-gate/package-lock.json
+            adapters/package-lock.json
       - name: Install @stellar/stellar-sdk signing-gate harness dependencies
         run: npm --prefix examples/sdk-signing-gate ci
+      - name: Install TypeScript adapter dependencies
+        run: npm --prefix adapters ci --ignore-scripts
       - name: Verify checked-out revision
         run: ./scripts/verify-all.sh

@@ -89,3 +89,11 @@ if command -v node >/dev/null && command -v npm >/dev/null && [[ -d examples/sdk
 else
     printf 'Skipping examples/sdk-signing-gate (Node/npm or examples/sdk-signing-gate/node_modules not installed; run npm --prefix examples/sdk-signing-gate ci).\n' >&2
 fi
+
+# Relayer and Smart Account Kit adapters use the same checked Rust binary.
+if command -v node >/dev/null && command -v npm >/dev/null && [[ -d adapters/node_modules ]]; then
+    cargo build --locked --quiet
+    npm --prefix adapters test
+else
+    printf 'Skipping TypeScript adapters (install with npm --prefix adapters ci --ignore-scripts).\n' >&2
+fi

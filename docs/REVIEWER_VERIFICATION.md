@@ -5,7 +5,7 @@ Follow these steps from a clean clone to independently verify every advertised w
 ## Prerequisites
 
 - Git, Bash, Rust `1.95.0` (auto-selected via `rust-toolchain.toml`, with `rustfmt` and `clippy`)
-- Node.js `22+` and `npm` (for the `@stellar/stellar-sdk@17.5.0` signing-boundary harness)
+- Node.js `22.14+` and `npm` (for the SDK signing harness and TypeScript adapter tests)
 
 ## 1. Clone and install dependencies
 
@@ -14,6 +14,7 @@ git clone https://github.com/mxrtins04/soroban-authscope.git
 cd soroban-authscope
 cargo fetch --locked
 npm --prefix examples/sdk-signing-gate ci
+npm --prefix adapters ci --ignore-scripts
 ```
 
 ## 2. Run the complete automated verification suite
@@ -22,7 +23,7 @@ npm --prefix examples/sdk-signing-gate ci
 ./scripts/verify-all.sh
 ```
 
-This single script runs `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, default and `--all-features` Rust test suites, the Rust `signing_gate` example, standalone & envelope CLI checks (positive, negative exit 2, malformed exit 1), the multi-entry `TxFeeBump` treasury scenario, the live Testnet RPC XLM SAC fixture, and the `@stellar/stellar-sdk@17.5.0` `authorizeEntry()` signing harness.
+This single script runs `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, default and `--all-features` Rust test suites, the Rust `signing_gate` example, standalone & envelope CLI checks (positive, negative exit 2, malformed exit 1), the multi-entry `TxFeeBump` treasury scenario, the live Testnet RPC XLM SAC fixture, the `@stellar/stellar-sdk@17.5.0` `authorizeEntry()` signing harness, and the OpenZeppelin Relayer and Smart Account Kit SDK adapter tests.
 
 ## 3. Inspect individual flagship proofs directly
 
@@ -46,4 +47,8 @@ cargo run --locked -- check examples/testnet-rpc/xlm-sac-transfer.xdr.b64 --poli
 # Real @stellar/stellar-sdk authorizeEntry() signing harness (proves signCallCount === 1 on pass, 0 on all rejects/mutations)
 npm --prefix examples/sdk-signing-gate test
 npm --prefix examples/sdk-signing-gate run demo
+
+# TypeScript adapters: local SDK-backed sign-only tests
+cargo build --locked
+npm --prefix adapters test
 ```

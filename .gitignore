@@ -4,6 +4,9 @@
 
 # Node example dependencies
 node_modules/
+adapters/*/dist/
+adapters/*/LICENSE-APACHE
+adapters/*/LICENSE-MIT
 
 # Environment & editor
 .DS_Store

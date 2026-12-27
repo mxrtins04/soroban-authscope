@@ -8,7 +8,7 @@ This document records source-code compatibility research against independent pub
 > - **Tested integration:** Code running inside the external repository's own test suite.
 > - **External adoption:** Merged or deployed by an external maintainer.
 >
-> Current status for all targets below: **Research** (plus one **isolated prototype adapter** for `OpenZeppelin/openzeppelin-relayer`). **Tested upstream integration and external adoption remain unclaimed.** No external PRs, issues, or maintainer outreach were sent.
+> Current status: local SDK-backed adapter tests for OpenZeppelin Relayer and Smart Account Kit, and source research for the remaining target. **Tested upstream integration and external adoption remain unclaimed.** No external PRs, issues, or maintainer outreach were sent.
 
 ## 1. OpenZeppelin Relayer (`OpenZeppelin/openzeppelin-relayer`) — Primary Target
 
@@ -19,16 +19,17 @@ This document records source-code compatibility research against independent pub
   - **Fee-bump construction & signing dispatch:** `src/domain/transaction/stellar/prepare/fee_bump.rs:73-82,131-150` builds `FeeBumpTransactionEnvelope` and passes serialized `fee_bump_xdr` into `sign_fee_bump_transaction`.
   - **Signer selection & signing:** `src/services/signer/stellar/mod.rs:81-135` defines `StellarSigner` (`Local`, `Vault`, `GoogleCloudKms`, `AwsKms`, `Turnkey`), implementing `Signer::sign_transaction` and `StellarSignTrait::sign_xdr_transaction(&self, unsigned_xdr: &str, network_passphrase: &str)`.
 - **Identified integration point:** A thin decorator around `StellarSigner` (wrapping `StellarSignTrait::sign_xdr_transaction` or invoked immediately before `sign_fee_bump_transaction`) can evaluate `unsigned_xdr` via `SigningGate::evaluate_envelope_base64`, verify `envelope_xdr_sha256`, and forward only the verified canonical XDR to the inner signer backend — without altering the channel-account pool, lane manager, or KMS backends.
-- **Version compatibility finding:** Because `openzeppelin-relayer` uses `stellar-xdr 30.0.0` while `soroban-authscope` currently pins `stellar-xdr 28.0.0` (matching `soroban-sdk 29.0.1`), passing `unsigned_xdr: &str` across the decorator boundary avoids Rust type conflicts today; however, any Protocol 30 CAP-0084 `MuxedContract` (`W...`) address in an envelope will fail closed until AuthScope upgrades to `stellar-xdr 30.0.0`.
-- **Isolated prototype demonstrated:** [tests/relayer_signer_adapter_test.rs](file:///home/mxr/martins/soroban-authscope/tests/relayer_signer_adapter_test.rs) implements a `PolicyGatedRelayerSigner` decorator mirroring `StellarSignTrait::sign_xdr_transaction`, proving valid `Tx` v1 and `TxFeeBump` envelopes invoke the inner signer while smuggled classic `Payment` ops and malformed XDR are blocked with `call_count == 0`.
-- **Unresolved / requires permission:** Running inside `openzeppelin-relayer`'s own workspace, KMS/Turnkey/Vault integration tests, and maintainer design review.
+- **Version compatibility:** AuthScope uses `stellar-xdr 30.0.0` and passes canonical base64 XDR across the adapter boundary. CAP-0084 invocation targets are opt-in under `muxed_contracts`.
+- **Isolated prototype demonstrated:** [tests/relayer_signer_adapter_test.rs](../tests/relayer_signer_adapter_test.rs) implements a `PolicyGatedRelayerSigner` decorator mirroring `StellarSignTrait::sign_xdr_transaction`, proving valid `Tx` v1 and `TxFeeBump` envelopes invoke the inner signer while smuggled classic `Payment` ops and malformed XDR are blocked with `call_count == 0`.
+- **SDK adapter:** [TypeScript Relayer package](../adapters/oz-relayer/README.md) invokes OpenZeppelin Relayer SDK 1.11.0 against an isolated local signer, preserving the verified envelope body across the sign-transaction response.
+- **Remaining validation:** Running inside `openzeppelin-relayer`'s own workspace, KMS/Turnkey/Vault integration tests, and maintainer design review.
 
 ## 2. Stellar Smart Account Kit (`stellar/smart-account-kit`) — Secondary Target
 
 - **Stack:** TypeScript / JavaScript SDK (paired with `OpenZeppelin/stellar-contracts`).
-- **Identified integration point:** Low-level `signAuthEntry(entry, signer, options)` in split client/relayer signing flows.
+- **Identified integration point:** Low-level base64 `signAuthEntry(entry, options)` in custom signing flows.
 - **Compatibility finding:** Our real `@stellar/stellar-sdk@17.5.0` signing harness in [examples/sdk-signing-gate/](../examples/sdk-signing-gate/README.md) proves the exact JavaScript/Node.js signing-boundary pattern (`soroban-authscope check` → `entry_xdr_sha256` verification → `authorizeEntry`). Browser-native integration would additionally require compiling `soroban-authscope`'s core to `wasm32`.
-- **Status:** Research + standalone `@stellar/stellar-sdk` signing harness; no upstream integration or adoption claimed.
+- **SDK adapter:** [TypeScript Smart Account Kit package](../adapters/smart-account-kit/README.md) uses Smart Account Kit 0.11.1's real `signAuthEntryWithSigners` helper and an isolated Ed25519 signer. Context rule IDs are explicitly supplied by the application. These tests use contract address-v2 credentials without a deployed wallet.
 
 ## 3. Soneso Stellar Agent Wallet (`Soneso/stellar-agent-wallet`)
 

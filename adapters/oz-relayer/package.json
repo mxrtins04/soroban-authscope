@@ -1,0 +1,32 @@
+{
+  "name": "@soroban-authscope/oz-relayer",
+  "version": "0.1.0",
+  "description": "OpenZeppelin Relayer sign-transaction policy adapter",
+  "license": "Apache-2.0 OR MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "files": [
+    "dist/src",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node ../copy-licenses.mjs",
+    "test": "node --test dist/test/*.test.js"
+  },
+  "dependencies": {
+    "@soroban-authscope/core": "0.1.0",
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
