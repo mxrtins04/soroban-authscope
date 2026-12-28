@@ -1,0 +1,134 @@
+{
+  "schema_version": 1,
+  "captured_at_utc": "2026-12-28T02:30:07.908Z",
+  "rpc_url": "https://soroban-testnet.stellar.org",
+  "network_passphrase": "Test SDF Network ; September 2015",
+  "rpc_version": "30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d",
+  "captive_core_version": "stellar-core 30.0.0 (0e49751aa9ddf892302cca02cea7f3f5d97df9f1)",
+  "ledger_headers": [
+    {
+      "sequence": 6480226,
+      "hash": "d00d7e333703fd39ee211229bbb293dfd6dacef2adb68b26c332cfc43d10814e",
+      "header_xdr": "0A1+MzcD/TnuIRIpu7KT39bazvKttosmwzLPxD0QgU4AAAAe/CQktquckMlTDUW+PMBVar4IemPLPBgBCNtrNnK2MgYV6fiD9fd22ju92C6ycyVrX9NZQKVD2vOKGm0PSFeQagAAAABrMcjXAAAAAAAAAAMAAAGiuniH3wAAAACoJM0YvJ11Bk0pmltbrKQ7w6ovMmk4FT2ML5u1y23wMwAAAEDk2HMjxvMaUmyoS6TTe/T5tRxRiZb0/kTsa74TwhHIJt1hsKHduCJ+oxHVpuFGTynW0TwacoS0wgEzX4O7aoQJUhQP1jxCp9MGXzBDofRWCmz/pj7OeqzxCH5jAPEe+j9df5c3OfOjxKDF3ZGhn2gLjqS/RzuwFqrUKNEzZofUKwBi4WIN4Lazp2QAAAAAdNMkvqotAAAAAAAAAAAAFqLsAAAAZABMS0AAAADIPoEI72SoOrprQ/YDBF7QLhWb0V5sxsupEKa7Dz7UVYXtWKK7CONgBoIswxjGUzOFm0F6Gcp9x+1pJmKg16ohggPbM9789UBNbcMvn+9MErJvqFc4Bqv+0yEln4Prblnf1qAuvfSDAfJmqtl4nONHiHEmdiPV+qkLjxyWK0W6f1UAAAAAAAAAAA=="
+    },
+    {
+      "sequence": 6480268,
+      "hash": "86d3a33377f1e81e8b1de696415fa0d2f4d04939d60b165243929257fb32df71",
+      "header_xdr": "htOjM3fx6B6LHeaWQV+g0vTQSTnWCxZSQ5KSV/sy33EAAAAewhO562d8mvXxOIrhiFOp++AiRIEJ5p7EQbGz0Zl3AnIssxccq2lcB/qNwWSsLYwP7NZt8/Y5r91AxaKpwj6enwAAAABrMcmpAAAAAAAAAAMAAAGiunu8MgAAAAC1XRCyu30oTtXAOkel4bWQyQ9Xg1VHHMRQe76CBNI8iwAAAEBFb4s3K/jro7DbLrwxXNIylMtrTgeUcyLsYuJOD/PO+Yznow383poenrRrzV3Xf6kUj5C1jGdUlrAO/DThSnYPsBVxysB1A5fl/dsNLj37JngeWUDEQ8CG2ZtMqzr82XKlbsNBhzUwiIwi8u+MxE7IENwLsq3jtcPYTrrXbCG7SgBi4YwN4Lazp2QAAAAAdNNBqhBLAAAAAAAAAAAAFqMDAAAAZABMS0AAAADIY3U3z1XQ7fQGKqJdmb2DtY8G6n6tX7MNOEDIfk78GujtWKK7CONgBoIswxjGUzOFm0F6Gcp9x+1pJmKg16ohggPbM9789UBNbcMvn+9MErJvqFc4Bqv+0yEln4Prblnf1qAuvfSDAfJmqtl4nONHiHEmdiPV+qkLjxyWK0W6f1UAAAAAAAAAAA=="
+    }
+  ],
+  "transactions": [
+    {
+      "transaction_hash": "25888a60134cac78237cc9a010e5805fbaa0780ec885251df47516dd9edd01bf",
+      "ledger_sequence": 6480226,
+      "transaction_status": "SUCCESS",
+      "contracts": [
+        {
+          "contract": "CDN5IBYJ3N4QGDC6F3DICFOCQBP5A6SIT2OJHSFQX54Q5BLA57DB4ASQ",
+          "wasm_sha256": "4da09276caaa09cb7599554218168c3f63124e42116e318f81f9c4a0534442c1",
+          "wasm_bytes": 26170,
+          "env_meta_xdr": "AAAAAAAAAB4AAAAA",
+          "observed_ledger": 6480268,
+          "instance_last_modified_ledger": 6480074
+        }
+      ],
+      "entries": [
+        {
+          "operation_index": 0,
+          "entry_index": 0,
+          "original_entry_sha256": "5ddc20c3f54b571713a06bc571151492e53e0e7fd1393f00dbf7a57d063f4ad3",
+          "entry_sha256": "5ddc20c3f54b571713a06bc571151492e53e0e7fd1393f00dbf7a57d063f4ad3",
+          "signature_removed": false,
+          "entry_xdr": "AAAAAAAAAAAAAAAB29QHCdt5AwxeLsaBFcKAX9B6SJ6ck8iwv3kOhWDvxh4AAAAGc3VibWl0AAAAAAAEAAAAEgAAAAAAAAAA9ZZErEWVabMY7XgGwai8LG9xfVkI20oKtoBFZzH9sGQAAAASAAAAAAAAAAD1lkSsRZVpsxjteAbBqLwsb3F9WQjbSgq2gEVnMf2wZAAAABIAAAAAAAAAAPWWRKxFlWmzGO14BsGovCxvcX1ZCNtKCraARWcx/bBkAAAAEAAAAAEAAAABAAAAEQAAAAEAAAADAAAADwAAAAdhZGRyZXNzAAAAABIAAAAB2/Ph41QjZ2G0CCJQ57lmKzCbN1uqDOAsEBk/1/uGyEQAAAAPAAAABmFtb3VudAAAAAAACgAAAAAAAAAAAAAADsJMSqUAAAAPAAAADHJlcXVlc3RfdHlwZQAAAAMAAAABAAAAAQAAAAAAAAABTPjqG2zD/J6+aaRcHtg79hkf+EJ2dYFnikVUO956pCgAAAAGc3VibWl0AAAAAAAEAAAAEgAAAAAAAAAA9ZZErEWVabMY7XgGwai8LG9xfVkI20oKtoBFZzH9sGQAAAASAAAAAAAAAAD1lkSsRZVpsxjteAbBqLwsb3F9WQjbSgq2gEVnMf2wZAAAABIAAAAAAAAAAPWWRKxFlWmzGO14BsGovCxvcX1ZCNtKCraARWcx/bBkAAAAEAAAAAEAAAABAAAAEQAAAAEAAAADAAAADwAAAAdhZGRyZXNzAAAAABIAAAAB2/Ph41QjZ2G0CCJQ57lmKzCbN1uqDOAsEBk/1/uGyEQAAAAPAAAABmFtb3VudAAAAAAACgAAAAAAAAAAAAAADsJMSqUAAAAPAAAADHJlcXVlc3RfdHlwZQAAAAMAAAABAAAAAA==",
+          "credential": "sorobanCredentialsSourceAccount",
+          "root_contract": "CDN5IBYJ3N4QGDC6F3DICFOCQBP5A6SIT2OJHSFQX54Q5BLA57DB4ASQ",
+          "root_function": "submit",
+          "root_children": 1
+        }
+      ]
+    },
+    {
+      "transaction_hash": "a5f5c3a82698b35540b238b365e92bec228ed234ee294416eed98e096b3350be",
+      "ledger_sequence": 6480226,
+      "transaction_status": "SUCCESS",
+      "contracts": [
+        {
+          "contract": "CDT5ZKLIH6ZVMELLWTULOKS5FCPXYOQC7WAX3LW7EVFU6CRYADMBVJPL",
+          "wasm_sha256": "8540edcd8c6a297d001cca7daf0ef344ad015411fc48cf587c076b2dcf31d58c",
+          "wasm_bytes": 14109,
+          "env_meta_xdr": "AAAAAAAAAB4AAAAA",
+          "observed_ledger": 6480268,
+          "instance_last_modified_ledger": 6480226
+        }
+      ],
+      "entries": [
+        {
+          "operation_index": 0,
+          "entry_index": 0,
+          "original_entry_sha256": "9c3fffa465e1fb0f7d572ec44115516fd3379438f9cdc533f7332a5c564c6a6f",
+          "entry_sha256": "4973fb23d763b47463de0e987857fbc2118c30cbabfb7e741116f777a4f143a1",
+          "signature_removed": true,
+          "entry_xdr": "AAAAAgAAAAAAAAAAVAQQ69H+EbdLtXP+r/keSzqBfp3GetKpcCINK81HuYYi7V9oFZvq/wBi4XUAAAABAAAAAAAAAAHn3KloP7NWEWu06LcqXSiffDoC/YF9rt8lS08KOADYGgAAAAxvcGVuX3N0YXRpb24AAAABAAAAEgAAAAAAAAAAVAQQ69H+EbdLtXP+r/keSzqBfp3GetKpcCINK81HuYYAAAAA",
+          "credential": "sorobanCredentialsAddressV2",
+          "root_contract": "CDT5ZKLIH6ZVMELLWTULOKS5FCPXYOQC7WAX3LW7EVFU6CRYADMBVJPL",
+          "root_function": "open_station",
+          "root_children": 0
+        }
+      ]
+    },
+    {
+      "transaction_hash": "e6d7aceb94b372fbfda2e5af162752fbdf235822b3bd093ea60f8b6dcf3cf651",
+      "ledger_sequence": 6480226,
+      "transaction_status": "SUCCESS",
+      "contracts": [
+        {
+          "contract": "CA3TPSYS4OIGRUIXBQ7G7QUWQRNQUAAMLMNENCNBWOP73LJ7MX5SWVNM",
+          "wasm_sha256": "258df9bea403213fe28bb233589a9cc483a4be9d3f6157318c97c76760f8111d",
+          "wasm_bytes": 12016,
+          "env_meta_xdr": "AAAAAAAAAB4AAAAA",
+          "observed_ledger": 6480268,
+          "instance_last_modified_ledger": 6480241
+        }
+      ],
+      "entries": [
+        {
+          "operation_index": 0,
+          "entry_index": 0,
+          "original_entry_sha256": "c213af0110a0450e8257d33f67ba078d739a017ffba05f3ca8a591350e2842b4",
+          "entry_sha256": "c344d1a3edd183ee05b531ca8d69fe092536bded7f80b03409c4c455d11cca46",
+          "signature_removed": true,
+          "entry_xdr": "AAAAAgAAAAAAAAAAuJLu7sjIS6J2UVdPhZHbgsUbrfgSKNimfnLt664GAdT/ofqnxPwfiQBi4Z0AAAABAAAAAAAAAAE3N8sS45Bo0RcMPm/CloRbCgAMWxpGiaGzn/2tP2X7KwAAAARvcGVuAAAABgAAABIAAAAAAAAAALiS7u7IyEuidlFXT4WR24LFG634EijYpn5y7euuBgHUAAAAEgAAAAEPiviImYYpQplv+6qGtFu/4r6kYZl0StsaSYHZ2PLsmQAAAAMAAAABAAAACgAAAAAAAAAAAAAAAACYloAAAAADAAAABQAAAAoAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAABUEXNXsBymnaP1a0CUFhS308Cjc6DDlrFIgm6SEg7LwEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAAuJLu7sjIS6J2UVdPhZHbgsUbrfgSKNimfnLt664GAdQAAAASAAAAATc3yxLjkGjRFww+b8KWhFsKAAxbGkaJobOf/a0/ZfsrAAAACgAAAAAAAAAAAAAAAAL68IAAAAAA",
+          "credential": "sorobanCredentialsAddressV2",
+          "root_contract": "CA3TPSYS4OIGRUIXBQ7G7QUWQRNQUAAMLMNENCNBWOP73LJ7MX5SWVNM",
+          "root_function": "open",
+          "root_children": 1
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "ledger_sequence": 6480268,
+    "auth_mode": "record",
+    "contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+    "from": "GAS6CUMJJQOUZLUPCMILKT7VGXBCTUC2MDOWVU57N4YFI3RGT7WA453T",
+    "source": "GAZVISCPFN5C7FIXKMONAPGXWTVCM5K3MZ2QIISGMY2NFKLCGFJ3QWDH",
+    "recipient": "WCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJR77777777777742DQ",
+    "amount": "1",
+    "unsigned_envelope_xdr": "AAAAAgAAAAAzVEhPK3ovlRdTHNA817TqJnVbZnUEIkZmNNKpYjFTuAAAAGQASKAPAAS0JgAAAAEAAAAAAAAAAAAAAABrMcnqAAAAAAAAAAEAAAAAAAAAGAAAAAAAAAAB15KLcsJwPM/q9+uf9O9NUEpVqLl5/JtFDqLIQrTRzmEAAAAIdHJhbnNmZXIAAAADAAAAEgAAAAAAAAAAJeFRiUwdTK6PExC1T/U1winQWmDdatO/bzBUbiaf7A4AAAASAAAABf//////////sOykTnm3xa4Q+3XMXCz61+1H7mszs3rZADDw9dhTmJgAAAAKAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAA==",
+    "return_value_xdr": "AAAAAQ==",
+    "entries": [
+      {
+        "operation_index": 0,
+        "entry_index": 0,
+        "original_entry_sha256": "17cdf5e9726d92238f6c6e6d3084d988803a8ff2a1b88fd8a4c18cffc2525a72",
+        "entry_sha256": "17cdf5e9726d92238f6c6e6d3084d988803a8ff2a1b88fd8a4c18cffc2525a72",
+        "signature_removed": false,
+        "entry_xdr": "AAAAAgAAAAAAAAAAJeFRiUwdTK6PExC1T/U1winQWmDdatO/bzBUbiaf7A4wA6hfojEn/gAAAAAAAAABAAAAAAAAAAHXkotywnA8z+r365/0701QSlWouXn8m0UOoshCtNHOYQAAAAh0cmFuc2ZlcgAAAAMAAAASAAAAAAAAAAAl4VGJTB1Mro8TELVP9TXCKdBaYN1q079vMFRuJp/sDgAAABIAAAAF//////////+w7KROebfFrhD7dcxcLPrX7UfuazOzetkAMPD12FOYmAAAAAoAAAAAAAAAAAAAAAAAAAABAAAAAA==",
+        "credential": "sorobanCredentialsAddressV2",
+        "root_contract": "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC",
+        "root_function": "transfer",
+        "root_children": 0
+      }
+    ]
+  }
+}

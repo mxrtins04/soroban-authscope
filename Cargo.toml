@@ -19,3 +19,7 @@ sha2 = "0.10.9"
 thiserror = "2.0"
 stellar-xdr = { version = "30.0.0", features = ["std", "base64", "serde"] }
 soroban-sdk = { version = "30.0.0", features = ["testutils"] }
+
+[dev-dependencies]
+base64 = "0.22"
+proptest = { version = "=1.11.0", default-features = false, features = ["std"] }

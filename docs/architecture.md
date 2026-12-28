@@ -1,6 +1,6 @@
 # Architecture
 
-Soroban AuthScope is a fail-closed, offline pre-signing policy gate built directly on `stellar-xdr 28.0.0`.
+Soroban AuthScope is a fail-closed, offline pre-signing policy gate built directly on `stellar-xdr 30.0.0`.
 
 ## Core pipeline
 

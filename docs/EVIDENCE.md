@@ -45,6 +45,8 @@ a6ecd55eabe3b7ee3e69c87ea643af3056743c433bcda4ecbb42402303d6ee73  examples/flags
 
 `examples/testnet-rpc/xlm-sac-transfer.xdr.b64` was captured on December 7, 2026 from `https://soroban-testnet.stellar.org` (`30.0.1-6b6ec60c8bde5a93984b6290065d3882d384b25d`, `stellar-core 30.0.0`, Protocol 30, `latestLedger: 6125487`) simulating a 1 XLM (`10000000` stroops) `transfer` against the official Testnet Native XLM Stellar Asset Contract (`CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC`). See [examples/testnet-rpc/PROVENANCE.md](../examples/testnet-rpc/PROVENANCE.md).
 
+A subsequent compact Protocol 30 capture of three successful compiled contract transactions and an unsigned CAP-0084 simulation is documented in [TESTNET_PROTOCOL30.md](TESTNET_PROTOCOL30.md). Its replay and property tests run offline in the Rust suite.
+
 ## Historical verification & Hosted CI
 
 - **Baseline hosted CI (`9ffec6de79ca91ef47296f8a8803a51bbcb5432e`, Dec 2, 2026):** Passed on Ubuntu 24.04 ([GitHub Actions run 46804557153](https://github.com/mxrtins04/soroban-authscope/actions/runs/46804557153), 40 passing tests on the earlier standalone-entry suite).
@@ -57,9 +59,9 @@ a6ecd55eabe3b7ee3e69c87ea643af3056743c433bcda4ecbb42402303d6ee73  examples/flags
 
 | Check | Evidence and scope |
 | --- | --- |
-| Structural inspection (`inspect`, `inspect-tx`) | `decoded` means `stellar-xdr 28.0.0` parsed the supplied bytes within resource limits (`256 KiB`, depth `64`) and emitted canonical XDR plus SHA-256 digests (`entry_xdr_sha256` / `envelope_xdr_sha256`). |
+| Structural inspection (`inspect`, `inspect-tx`) | `decoded` means `stellar-xdr 30.0.0` parsed the supplied bytes within resource limits (`256 KiB`, depth `64`) and emitted canonical XDR plus SHA-256 digests (`entry_xdr_sha256` / `envelope_xdr_sha256`). |
 | Policy evaluation (`check`, `check-tx`) | `policy_pass` (exit `0`) means every configured rule held across the entry or extracted `TransactionEnvelope` auth set (`Tx` v1 / `TxFeeBump`); `policy_fail` (exit `2`) identifies failing rules by ID and invocation path; unsupported/malformed inputs exit `1`. |
 | Signing-boundary integration (`examples/sdk-signing-gate`) | Proves `@stellar/stellar-sdk@17.5.0` `authorizeEntry()` runs only after `policy_pass` and exact canonical XDR SHA-256 verification, and is called 0 times on all tested failure/swap/mutation paths. |
-| Protocol 30 compatibility (`tests/protocol_compat_test.rs`) | Proves `stellar-xdr 28.0.0` explicitly constrains the supported subset: CAP-71 `AddressV2` / `AddressWithDelegates` work; `MuxedAccount` / `ClaimableBalance` / `LiquidityPool` fail closed in policy; Protocol 30 CAP-0084 `SC_ADDRESS_TYPE_MUXED_CONTRACT` fails closed at decode time. |
-| Native Stellar host validation (`tests/stellar_asset_test.rs`) | Exercises the `soroban-sdk 29.0.1` host's built-in Stellar Asset Contract with `Env::set_auths` independently of offline policy evaluation. |
+| Protocol 30 compatibility (`tests/protocol_compat_test.rs`) | Covers CAP-71 `AddressV2` / `AddressWithDelegates`, unsupported address variants, and CAP-0084 muxed invocation targets (see `tests/cap84_muxed_test.rs` and `tests/proptest_authorization.rs`). The muxed target requires an explicit base-contract and mux-ID policy rule. |
+| Native Stellar host validation (`tests/stellar_asset_test.rs`) | Exercises the `soroban-sdk 30.1.0` host's built-in Stellar Asset Contract with `Env::set_auths` independently of offline policy evaluation. |
 | Cryptographic & runtime non-claims | AuthScope performs no signature verification and establishes no Soroban runtime authorization; `credential_verification` and `runtime_authorization` are always `not_checked`. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md). |

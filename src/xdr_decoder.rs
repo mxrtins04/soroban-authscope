@@ -21,9 +21,9 @@ pub enum DecodeError {
     InputTooLarge,
     #[error("XDR exceeds the decoding limits: {0}")]
     XdrLimit(Error),
-    #[error("cannot decode a SorobanAuthorizationEntry with stellar-xdr 28: {0}; check the encoding, entry type and protocol version")]
+    #[error("cannot decode a SorobanAuthorizationEntry with stellar-xdr 30: {0}; check the encoding, entry type and protocol version")]
     InvalidOrUnsupportedXdr(Error),
-    #[error("cannot decode a TransactionEnvelope with stellar-xdr 28: {0}; check the encoding, envelope type and protocol version")]
+    #[error("cannot decode a TransactionEnvelope with stellar-xdr 30: {0}; check the encoding, envelope type and protocol version")]
     InvalidOrUnsupportedEnvelope(Error),
 }
 

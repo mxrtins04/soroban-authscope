@@ -11,6 +11,7 @@
 - **What the output establishes:** A deterministic JSON decision (`policy_pass` exit `0`, `policy_fail` exit `2`, error/unsupported exit `1`) with exact failing `rule_id` and invocation `path`, plus canonical XDR SHA-256 digests (`entry_xdr_sha256` / `envelope_xdr_sha256`) so the consuming wallet or relayer can verify the exact bytes handed to its signer.
 - **What it explicitly does NOT establish:** AuthScope does **not** replace the Stellar SDK, verify cryptographic signatures, check account thresholds/nonces/expiry, prove Soroban runtime authorization, validate transaction fees or ledger state, or establish economic safety. Both `credential_verification` and `runtime_authorization` are always `not_checked`.
 - **Protocol 30 / XDR boundary (explicitly constrained):** The lockfile uses `stellar-xdr 30.0.0` and `soroban-sdk 30.1.0`. CAP-71 `AddressV2` and `AddressWithDelegates`, `Tx` v1, and `TxFeeBump` are supported. CAP-0084 muxed-contract invocation targets require an explicit `muxed_contracts` rule pinning the base contract and mux ID; unsupported credential and delegate address variants fail closed.
+- **Live Testnet snapshots:** Three public Protocol 30 WASM contract receipts and an unsigned CAP-0084 simulation are retained with offline replay and property tests. See [capture and replay](docs/TESTNET_PROTOCOL30.md).
 
 ```text
 Upstream XDR (Entry or TxEnvelope)
