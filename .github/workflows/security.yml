@@ -1,0 +1,80 @@
+name: Dependency audit and release packaging
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-deny:
+    name: Cargo deny policy check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@f93d0728b4fb7fa3eca5be7fd1ffd6ee3fda8e4c # v2.0.15
+        with:
+          command: check
+          arguments: --locked --all-features
+
+  action-and-package:
+    name: Composite GitHub Action and package dry-run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - name: Verify Cargo crate packaging
+        run: cargo package --locked --no-verify
+      - name: Prebuild release binary for composite action steps
+        run: cargo build --locked --release
+      - name: Check standalone flagship authorization entry via root action
+        id: entry_pass
+        uses: ./
+        with:
+          mode: check
+          xdr-file: examples/flagship/router-swap.xdr.b64
+          policy: examples/flagship/policy.json
+          binary-path: target/release/soroban-authscope
+      - name: Check multi-entry TxFeeBump treasury envelope via root action
+        id: tx_pass
+        uses: ./
+        with:
+          mode: check-tx
+          xdr-file: examples/multi-entry-treasury/valid-feebump-tx.xdr.b64
+          policy: examples/multi-entry-treasury/policy.json
+          binary-path: target/release/soroban-authscope
+      - name: Record negative policy rejection in non-failing assertion mode
+        id: entry_reject
+        uses: ./
+        with:
+          mode: check
+          xdr-file: examples/flagship/wrong-recipient.xdr.b64
+          policy: examples/flagship/policy.json
+          fail-on-policy-fail: "false"
+          binary-path: target/release/soroban-authscope
+      - name: Verify composite action outputs
+        shell: bash
+        env:
+          ENTRY_STATUS: ${{ steps.entry_pass.outputs.status }}
+          ENTRY_CODE: ${{ steps.entry_pass.outputs.exit-code }}
+          ENTRY_SHA: ${{ steps.entry_pass.outputs.xdr-sha256 }}
+          TX_STATUS: ${{ steps.tx_pass.outputs.status }}
+          TX_SHA: ${{ steps.tx_pass.outputs.xdr-sha256 }}
+          REJECT_STATUS: ${{ steps.entry_reject.outputs.status }}
+          REJECT_CODE: ${{ steps.entry_reject.outputs.exit-code }}
+          REJECT_FINDINGS: ${{ steps.entry_reject.outputs.findings-count }}
+        run: |
+          test "$ENTRY_STATUS" = "policy_pass"
+          test "$ENTRY_CODE" = "0"
+          test "${#ENTRY_SHA}" -eq 64
+          test "$TX_STATUS" = "policy_pass"
+          test "${#TX_SHA}" -eq 64
+          test "$REJECT_STATUS" = "policy_fail"
+          test "$REJECT_CODE" = "2"
+          test "$REJECT_FINDINGS" -ge 1

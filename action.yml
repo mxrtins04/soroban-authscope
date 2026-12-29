@@ -1,0 +1,70 @@
+name: "Soroban AuthScope Policy Gate"
+author: "mxr"
+description: "Fail-closed pre-signing policy gate for Soroban authorization entries and Protocol 30 transaction envelopes"
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  mode:
+    description: "CLI subcommand to execute: check, check-tx, inspect, or inspect-tx"
+    required: false
+    default: "check"
+  xdr-file:
+    description: "Path to a base64-encoded SorobanAuthorizationEntry or TransactionEnvelope file (mutually exclusive with xdr-base64)"
+    required: false
+    default: ""
+  xdr-base64:
+    description: "Inline base64-encoded SorobanAuthorizationEntry or TransactionEnvelope payload piped via stdin (mutually exclusive with xdr-file)"
+    required: false
+    default: ""
+  policy:
+    description: "Path to a schema-v1 JSON policy file (required for check and check-tx; must be empty for inspect and inspect-tx)"
+    required: false
+    default: ""
+  allow-non-soroban:
+    description: "Allow classic non-Soroban operations alongside InvokeHostFunction operations in check-tx mode (true or false)"
+    required: false
+    default: "false"
+  fail-on-policy-fail:
+    description: "Fail the step on exit code 2 policy rejections (true or false). Malformed or unsupported inputs (exit 1) always fail."
+    required: false
+    default: "true"
+  binary-path:
+    description: "Optional path to a prebuilt soroban-authscope binary; when empty, builds from Cargo.toml with --locked --release"
+    required: false
+    default: ""
+
+outputs:
+  status:
+    description: "Top-level report status (policy_pass, policy_fail, unexpected_non_soroban_operations, or decoded)"
+    value: ${{ steps.gate.outputs.status }}
+  exit-code:
+    description: "Numeric CLI exit status (0 for pass/decoded, 2 for policy rejection, 1 for error)"
+    value: ${{ steps.gate.outputs.exit-code }}
+  xdr-sha256:
+    description: "Canonical lowercase hex SHA-256 digest of the evaluated XDR entry or transaction envelope"
+    value: ${{ steps.gate.outputs.xdr-sha256 }}
+  findings-count:
+    description: "Total count of policy findings across evaluated authorization entries"
+    value: ${{ steps.gate.outputs.findings-count }}
+  report-path:
+    description: "Filesystem path to the full JSON report emitted by soroban-authscope"
+    value: ${{ steps.gate.outputs.report-path }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: gate
+      name: Evaluate Soroban authorization XDR
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_XDR_FILE: ${{ inputs.xdr-file }}
+        INPUT_XDR_BASE64: ${{ inputs.xdr-base64 }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_ALLOW_NON_SOROBAN: ${{ inputs.allow-non-soroban }}
+        INPUT_FAIL_ON_POLICY_FAIL: ${{ inputs.fail-on-policy-fail }}
+        INPUT_BINARY_PATH: ${{ inputs.binary-path }}
+      run: "${GITHUB_ACTION_PATH}/scripts/run-action.sh"

@@ -28,6 +28,11 @@ cargo test --locked --all-targets
 cargo test --locked --doc
 cargo test --locked --all-features --all-targets
 
+# Offline dependency, license, ban, and source policy gate when cargo-deny is installed
+if command -v cargo-deny >/dev/null; then
+    cargo deny --locked --offline check bans licenses sources
+fi
+
 # Signing-boundary exact-byte digest binding example
 cargo run --locked --quiet --example signing_gate
 
