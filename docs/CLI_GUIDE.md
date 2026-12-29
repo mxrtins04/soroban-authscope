@@ -5,6 +5,7 @@ soroban-authscope inspect <xdr-file|->
 soroban-authscope check <xdr-file|-> --policy <policy.json>
 soroban-authscope inspect-tx <tx-envelope-file|->
 soroban-authscope check-tx <tx-envelope-file|-> --policy <policy.json> [--allow-non-soroban]
+soroban-authscope --version | -V
 ```
 
 `inspect` and `check` accept one base64-encoded `SorobanAuthorizationEntry` in a UTF-8 text file or on standard input. `inspect-tx` and `check-tx` accept a base64-encoded Stellar `TransactionEnvelope` (`Tx` v1 or `TxFeeBump` wrapping `Tx` v1), extract every `InvokeHostFunction` operation's complete authorization set by `(operation_index, entry_index)`, and by default fail (`unexpected_non_soroban_operations`, exit 2) if classic non-Soroban operations are present unless `--allow-non-soroban` is passed. Each input file is limited to 256 KiB. XDR parsing has an additional nesting budget of 64 generated reader frames.
@@ -33,6 +34,7 @@ The top-level object has `schema_version: 1` and 1 to 64 `rules`. Each rule has 
 | `allow_contracts` / `deny_contracts` | `contracts` | Compare every target to the list. |
 | `allow_functions` / `deny_functions` | `calls` | Compare every exact `{"contract":"C…","function":"transfer"}` pair to the list. |
 | `credential` | `kind`, `address`, `delegates` | Compare the declared credential arm and address. `address` and `address_v2` require a G or C address. `address_with_delegates` (CAP-71) additionally pins the exact ordered `delegates` tree (`address` + optional `nested_delegates`). `source_account` carries no address in a standalone entry. |
+| `muxed_contracts` | `targets` | Opt in to CAP-0084 `MuxedContract` (`W…`) invocation targets by listing exact `{"contract":"C…","id":42}` pairs (`id` is an unsigned 64-bit integer). Without this rule any muxed target fails closed (`unsupported_policy_input`, exit 1); with it, unlisted pairs fail (`policy_fail`, exit 2) and base-contract allow/deny rules still apply to `C…`. |
 | `max_depth` | `depth` | Maximum inclusive number of invocation edges from the root. |
 | `require_call` | `path`, `call`, `args`, `child_count` | Require the call at the given path, the complete ordered argument vector, and the exact direct child count. |
 | `arg_bounds` | `path`, `arg_index`, `value_type`, `min`, `max` | Enforce inclusive numeric bounds (`u32`, `i32`, `u64`, `i64`, `u128`, `i128`, string-encoded) at `(path, arg_index)` with strict `ScVal` tag matching (no cross-width coercion). Repeatable across distinct `(path, arg_index)` pairs. |

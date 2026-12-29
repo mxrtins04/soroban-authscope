@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 
 const MAX_XDR_INPUT = 256 * 1024;
 const SHA256 = /^[0-9a-f]{64}$/;
+const VERSION_LINE = /^soroban-authscope (\d+\.\d+\.\d+)$/;
+
+export const AUTHSCOPE_VERSION = "0.2.0";
 
 export type GateErrorCode =
   | "INVALID_XDR"
@@ -55,6 +58,30 @@ export function canonicalBase64(value: string): string {
 
 export function xdrDigest(value: string): string {
   return createHash("sha256").update(Buffer.from(canonicalBase64(value), "base64")).digest("hex");
+}
+
+/**
+ * Query and validate the local AuthScope checker executable version string.
+ */
+export function readCheckerVersion(binaryPath: string, timeoutMs: number = 5_000): string {
+  if (!binaryPath || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > 60_000) {
+    throw new GateError("INVALID_CONFIGURATION", "A trusted checker executable and bounded timeout are required");
+  }
+  const result = spawnSync(binaryPath, ["--version"], {
+    encoding: "utf8",
+    timeout: timeoutMs,
+    maxBuffer: 64 * 1024,
+    shell: false,
+    windowsHide: true,
+  });
+  if (result.error || result.signal || result.status !== 0) {
+    throw new GateError("CHECKER_ERROR", "AuthScope checker failed to report its version", result.status);
+  }
+  const match = VERSION_LINE.exec(result.stdout.trim());
+  if (!match || !match[1]) {
+    throw new GateError("INVALID_REPORT", "AuthScope checker returned an unexpected version header", result.status);
+  }
+  return match[1];
 }
 
 function object(value: unknown): Record<string, unknown> | undefined {

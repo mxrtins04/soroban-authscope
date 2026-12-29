@@ -1,9 +1,29 @@
 {
   "name": "@soroban-authscope/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fail-closed AuthScope CLI and exact XDR signing boundary",
   "license": "Apache-2.0 OR MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mxrtins04/soroban-authscope.git",
+    "directory": "adapters/core"
+  },
+  "homepage": "https://github.com/mxrtins04/soroban-authscope/tree/main/adapters/core",
+  "bugs": {
+    "url": "https://github.com/mxrtins04/soroban-authscope/issues"
+  },
+  "keywords": [
+    "stellar",
+    "soroban",
+    "xdr",
+    "authorization",
+    "policy",
+    "signing-gate"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.14.0"
   },

@@ -23,7 +23,14 @@ npm --prefix adapters ci --ignore-scripts
 ./scripts/verify-all.sh
 ```
 
-This single script runs `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, default and `--all-features` Rust test suites, the Rust `signing_gate` example, standalone & envelope CLI checks (positive, negative exit 2, malformed exit 1), the multi-entry `TxFeeBump` treasury scenario, the live Testnet RPC XLM SAC fixture, the `@stellar/stellar-sdk@17.5.0` `authorizeEntry()` signing harness, and the OpenZeppelin Relayer and Smart Account Kit SDK adapter tests.
+This single script runs `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, default and `--all-features` Rust test suites (including composite GitHub Action and Protocol 30 Testnet snapshot tests), offline `cargo-deny` license/ban/source verification (when `cargo-deny` is installed), the Rust `signing_gate` example, standalone & envelope CLI checks (positive, negative exit 2, malformed exit 1), the multi-entry `TxFeeBump` treasury scenario, the live Testnet RPC XLM SAC fixture, the `@stellar/stellar-sdk@17.5.0` `authorizeEntry()` signing harness, and the OpenZeppelin Relayer and Smart Account Kit SDK adapter tests.
+
+To verify crates.io release tarball assembly and dependency advisories separately:
+
+```bash
+cargo package --locked --no-verify
+cargo deny --locked check
+```
 
 ## 3. Inspect individual flagship proofs directly
 

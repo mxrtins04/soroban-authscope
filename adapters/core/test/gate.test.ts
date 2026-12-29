@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { canonicalBase64, GateError, verifySigningXdr, xdrDigest } from "../src/index.js";
+import {
+  AUTHSCOPE_VERSION,
+  canonicalBase64,
+  GateError,
+  readCheckerVersion,
+  verifySigningXdr,
+  xdrDigest,
+} from "../src/index.js";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 const config = { binaryPath: process.env.AUTHSCOPE_BIN ?? join(root, "target/debug/soroban-authscope"),
@@ -14,6 +21,7 @@ const wrong = readFileSync(join(root, "examples/flagship/wrong-recipient.xdr.b64
 const errorCode = (code: string) => (error: unknown) => error instanceof GateError && error.code === code;
 
 test("uses the real Rust checker and binds the exact approved entry bytes", () => {
+  assert.equal(readCheckerVersion(config.binaryPath), AUTHSCOPE_VERSION);
   const verified = verifySigningXdr(config, "entry", valid);
   assert.equal(verified.xdr, valid.trim());
   assert.equal(verified.digest, xdrDigest(valid));
@@ -28,6 +36,8 @@ test("rejects malformed and oversized canonical input before invoking the checke
   }
   assert.equal(canonicalBase64("Zg==\n"), "Zg==");
   assert.throws(() => verifySigningXdr({ ...config, binaryPath: "/no/such/checker" }, "entry", valid), errorCode("CHECKER_ERROR"));
+  assert.throws(() => readCheckerVersion("/no/such/checker"), errorCode("CHECKER_ERROR"));
+  assert.throws(() => readCheckerVersion("", 5_000), errorCode("INVALID_CONFIGURATION"));
   assert.throws(() => verifySigningXdr({ ...config, policyPath: "-" }, "entry", valid), errorCode("INVALID_CONFIGURATION"));
 });
 
@@ -40,6 +50,8 @@ test("fails closed on bad checker JSON, nonzero status, invalid schema, missing 
       assert.throws(() => verifySigningXdr({ ...config, binaryPath, timeoutMs }, "entry", valid), errorCode(code));
     };
     check("console.log('not json')", "INVALID_REPORT");
+    writeFileSync(binaryPath, "#!/usr/bin/env node\nconsole.log('unexpected-binary 0.2.0')\n", { mode: 0o700 });
+    assert.throws(() => readCheckerVersion(binaryPath), errorCode("INVALID_REPORT"));
     check("console.log(JSON.stringify({schema_version:2,status:'policy_pass'}))", "INVALID_REPORT");
     check("console.log(JSON.stringify({schema_version:1,status:'policy_pass',findings:[]}))", "INVALID_REPORT");
     check("console.log(JSON.stringify({schema_version:1,status:'policy_pass',findings:[],entry_xdr_sha256:'0'.repeat(64)}))", "REPORT_DIGEST_MISMATCH");

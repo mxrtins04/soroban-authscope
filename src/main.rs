@@ -27,6 +27,8 @@ fn print_usage() {
     println!("  soroban-authscope check <xdr-file|-> --policy <policy.json>");
     println!("  soroban-authscope inspect-tx <tx-envelope-file|->");
     println!("  soroban-authscope check-tx <tx-envelope-file|-> --policy <policy.json> [--allow-non-soroban]");
+    println!("  soroban-authscope --version | -V");
+    println!("  soroban-authscope --help | -h");
     println!("  soroban-authscope xdr <base64-or-file>");
     println!("  soroban-authscope <trace.json> [options]");
     #[cfg(feature = "legacy-mock-demo")]
@@ -220,8 +222,20 @@ fn main() {
             eprintln!("command-line arguments must be valid UTF-8");
             process::exit(1);
         });
-    if args.len() < 2 || args[1] == "--help" || args[1] == "-h" {
+    if args.len() < 2 || (args.len() == 2 && (args[1] == "--help" || args[1] == "-h")) {
         print_usage();
+        process::exit(0);
+    }
+    if args[1] == "--help" || args[1] == "-h" {
+        eprintln!("--help does not accept additional arguments");
+        process::exit(1);
+    }
+    if args[1] == "--version" || args[1] == "-V" {
+        if args.len() != 2 {
+            eprintln!("--version does not accept additional arguments");
+            process::exit(1);
+        }
+        println!("soroban-authscope {}", env!("CARGO_PKG_VERSION"));
         process::exit(0);
     }
 

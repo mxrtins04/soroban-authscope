@@ -115,6 +115,62 @@ fn known_unsupported_constructs_are_inspectable_and_cannot_pass_policy() {
         .contains("delegated credentials"));
 }
 
+#[test]
+fn cli_version_flag_and_release_metadata_are_consistent() {
+    let expected_version = env!("CARGO_PKG_VERSION");
+    assert_eq!(expected_version, "0.2.0");
+
+    for flag in ["--version", "-V"] {
+        let out = Command::new(env!("CARGO_BIN_EXE_soroban-authscope"))
+            .arg(flag)
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout),
+            format!("soroban-authscope {expected_version}\n")
+        );
+    }
+
+    for invalid in [vec!["--version", "extra"], vec!["--help", "extra"]] {
+        let out = Command::new(env!("CARGO_BIN_EXE_soroban-authscope"))
+            .args(&invalid)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for pkg_rel in [
+        "adapters/core/package.json",
+        "adapters/oz-relayer/package.json",
+        "adapters/smart-account-kit/package.json",
+    ] {
+        let pkg: Value =
+            serde_json::from_str(&std::fs::read_to_string(root.join(pkg_rel)).unwrap()).unwrap();
+        assert_eq!(
+            pkg["version"].as_str(),
+            Some(expected_version),
+            "version drift in {pkg_rel}"
+        );
+        assert_eq!(pkg["license"].as_str(), Some("Apache-2.0 OR MIT"));
+        assert!(pkg["repository"]["url"]
+            .as_str()
+            .unwrap()
+            .contains("mxrtins04/soroban-authscope"));
+    }
+
+    let mit = std::fs::read_to_string(root.join("LICENSE-MIT")).unwrap();
+    let apache = std::fs::read_to_string(root.join("LICENSE-APACHE")).unwrap();
+    assert!(!mit.contains("<year>") && !mit.contains("<copyright holders>"));
+    assert!(apache.contains("Apache License"));
+
+    let changelog = std::fs::read_to_string(root.join("CHANGELOG.md")).unwrap();
+    assert!(changelog.contains(&format!("## [{expected_version}]")));
+    assert!(changelog.contains("CAP-0084"));
+    assert!(changelog.contains("action.yml"));
+}
+
 #[cfg(feature = "legacy-mock-demo")]
 #[test]
 fn mock_host_capture_retains_depth_and_function_checks() {

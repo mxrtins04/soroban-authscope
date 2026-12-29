@@ -1,11 +1,25 @@
 [package]
 name = "soroban-authscope"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.95"
 authors = ["mxr <olatunbosunmartins14@gmail.com>"]
 description = "Pre-signing policy gate for Soroban wallets and relayers: evaluates authorization XDR against declarative rules with canonical SHA-256 byte binding"
 license = "Apache-2.0 OR MIT"
+readme = "README.md"
+repository = "https://github.com/mxrtins04/soroban-authscope"
+homepage = "https://github.com/mxrtins04/soroban-authscope"
+documentation = "https://docs.rs/soroban-authscope"
+keywords = ["stellar", "soroban", "xdr", "authorization", "policy"]
+categories = ["cryptography::cryptocurrencies", "command-line-utilities"]
+exclude = [
+    ".github",
+    "action.yml",
+    "adapters",
+    "deny.toml",
+    "examples/sdk-signing-gate",
+    "scripts",
+]
 
 [features]
 default = []
